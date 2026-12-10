@@ -1,0 +1,38 @@
+{
+	"schemaVersion": 1,
+	"id": "orbital-laser",
+	"version": "${version}",
+	"name": "Orbital Laser",
+	"description": "Call down an orbital strike. Java port of Orbital Laser by Stink-O.",
+	"authors": [
+		"ankitgoelgopal-dotcom",
+		"Stink-O (original mod)"
+	],
+	"contact": {
+		"sources": "https://github.com/ankitgoelgopal-dotcom/Mod"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/orbital-laser/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.ankitgoelgopal.orbitallaser.OrbitalLaser"
+		],
+		"client": [
+			"com.ankitgoelgopal.orbitallaser.client.OrbitalLaserClient"
+		]
+	},
+	"mixins": [
+		"orbital-laser.mixins.json",
+		{
+			"config": "orbital-laser.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
