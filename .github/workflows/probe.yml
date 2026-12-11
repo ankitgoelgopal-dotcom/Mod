@@ -1,0 +1,39 @@
+name: probe
+on: { push: { branches: [port] } }
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { java-version: '25', distribution: 'microsoft' }
+      - run: |
+          set +e; chmod +x gradlew
+          ./gradlew -q compileClientJava
+          cat > /tmp/cp.gradle <<'G'
+          allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
+          G
+          CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
+          J() { echo "=== $1"; javap -cp "$CP" "$1" | grep -E "${2:-public}" | sed 's/net\.minecraft\.//g;s/com\.mojang\.blaze3d\.//g;s/java\.[a-z]*\.//g'; }
+          {
+          M=com.mojang.blaze3d
+          J $M.pipeline.RenderPipeline\$Builder
+          J $M.pipeline.RenderTarget
+          J $M.systems.CommandEncoder 'createRenderPass|writeToBuffer|copyTextureToTexture|mapBuffer'
+          J $M.systems.RenderPass
+          J $M.systems.GpuDevice 'createBuffer|createTexture|createCommandEncoder|ZZero|isZ'
+          J $M.systems.RenderSystem 'getDevice|getSampler|Projection|ModelView|getSequential'
+          J $M.buffers.Std140Builder 'static|putMat|putVec4|get\('
+          J $M.buffers.GpuBuffer 'USAGE|slice'
+          J net.minecraft.client.renderer.RenderPipelines 'register|POST|GLOBALS|FULLSCREEN'
+          J net.minecraft.client.renderer.state.level.CameraRenderState '.'
+          J net.minecraft.client.Minecraft 'getMainRenderTarget|gameRenderer| options;'
+          J net.minecraft.client.renderer.GameRenderer 'mainRenderTarget|Depth|Projection'
+          echo "=== PostPass"; javap -c -p -cp "$CP" net.minecraft.client.renderer.PostPass | grep -E "invoke|getstatic|private|public" | sed 's/net\/minecraft\///g;s/com\/mojang\/blaze3d\///g' | head -120
+          echo "=== screenquad"; for j in $(echo "$CP" | tr ':' '\n' | grep -iE 'minecraft'); do unzip -p $j assets/minecraft/shaders/core/screenquad.vsh 2>/dev/null; done
+          echo "=== gametest"; J net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
+          } > /tmp/out.txt 2>&1
+          echo "EXIT 0 $GITHUB_SHA" >> /tmp/out.txt
+          mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/probe-out
