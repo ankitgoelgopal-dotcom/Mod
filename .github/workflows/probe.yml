@@ -1,5 +1,5 @@
 name: probe
-on: { push: { branches: [port], paths: ['.github/workflows/probe.yml'] } }
+on: { push: { branches: [port] } }
 jobs:
   probe:
     runs-on: ubuntu-24.04
@@ -9,36 +9,8 @@ jobs:
       - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'microsoft' }
       - run: |
-          exec > /tmp/out.txt 2>&1
-          set -x; set +x
-          chmod +x gradlew && ./gradlew -q compileClientJava
-          cat > /tmp/cp.gradle <<'G'
-          allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
-          G
-          CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
-          J() { echo "=== $1"; javap -cp "$CP" "net.minecraft.$1" | grep -E "${2:-.}"; }
-          J world.item.SpyglassItem
-          J world.item.Item 'use|Use|class'
-          J world.item.Items ' SPYGLASS;'
-          J world.item.Item\$Properties
-          J core.registries.Registries ' ITEM;| SOUND_EVENT;'
-          J sounds.SoundEvent
-          J server.level.ServerLevel 'sendParticles|playSound|getEntities|playSeededSound'
-          J world.level.Level 'setBlock|playSound|getHeight|getMinY|getMaxY|getSeaLevel|clip|dimension|getBlockState'
-          J world.level.block.Block 'UPDATE_'
-          J world.entity.Entity ' kill\(|pick\(|position\(\)|sendSystemMessage|getUUID|isRemoved'
-          J server.level.ServerPlayer 'sendSystemMessage|sendOverlay|displayClient|connection'
-          J world.entity.player.Player 'Message|isUsingItem'
-          J core.particles.ParticleTypes ' (EXPLOSION_EMITTER|FLAME|LAVA|ELECTRIC_SPARK|BLOCK);'
-          J core.particles.BlockParticleOption 'public'
-          J client.Camera 'void |class'
-          J client.renderer.rendertype.RenderTypes 'lightning|beaconBeam|debug'
-          J client.renderer.SubmitNodeCollector
-          J client.renderer.OrderedSubmitNodeCollector 'Custom'
-          J client.renderer.state.level.CameraRenderState ' pos|class'
-          for c in $(unzip -Z1 $(echo "$CP" | tr ':' '\n' | grep -E 'fabric-rendering-v1' | head -1) | grep -E 'api/client/rendering/v1/(level|world)/.*class$' | sed 's/.class$//;s#/#.#g'); do echo "=== $c"; javap -cp "$CP" "$c"; done
-          ls ~/.gradle/caches >/dev/null
-      - if: always()
-        run: |
-          mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
+          set +e; chmod +x gradlew
+          ./gradlew build --console=plain > /tmp/out.txt 2>&1
+          echo "EXIT $? $GITHUB_SHA" >> /tmp/out.txt
+          mkdir /tmp/o && tail -c 40000 /tmp/out.txt > /tmp/o/out.txt && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/probe-out
