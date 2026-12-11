@@ -1,7 +1,12 @@
 package com.ankitgoelgopal.orbitallaser;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -9,14 +14,17 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
@@ -24,8 +32,10 @@ import net.minecraft.world.phys.Vec3;
 
 public class OrbitalLaser implements ModInitializer {
 	public static final String MOD_ID = "orbital-laser";
-	private static final List<PlasmaStrike> STRIKES = new ArrayList<>();
+	private static final List<Strike> STRIKES = new ArrayList<>();
 	public static Item designator;
+	/** The laser each player has loaded; plasma until they pick. */
+	private static final Map<UUID, Laser> LOADED = new HashMap<>();
 
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
@@ -36,13 +46,22 @@ public class OrbitalLaser implements ModInitializer {
 		return STRIKES.stream().anyMatch(s -> !s.timelineDone());
 	}
 
-	public static void fire(ServerLevel level, Vec3 point, BlockPos block) {
+	public static void fire(ServerLevel level, ServerPlayer player, Vec3 point, BlockPos block) {
 		if (!busy()) {
-			STRIKES.add(new PlasmaStrike(level, point, block));
+			Laser laser = LOADED.getOrDefault(player.getUUID(), Laser.PLASMA);
+			STRIKES.add(new Strike(level, point, block, laser));
 			int seed = (int) (level.getGameTime() % 997) + 1;
-			StrikePayload payload = new StrikePayload(false, point.x, point.y, point.z, seed);
+			StrikePayload payload = new StrikePayload(false, point.x, point.y, point.z, seed, laser.ordinal());
 			level.players().forEach(p -> ServerPlayNetworking.send(p, payload));
 		}
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> loadCommand(Laser laser) {
+		return Commands.literal(laser.key).executes(c -> {
+			LOADED.put(c.getSource().getPlayerOrException().getUUID(), laser);
+			c.getSource().sendSuccess(() -> Component.literal("Loaded: " + laser.name()), false);
+			return 1;
+		});
 	}
 
 	@Override
@@ -54,20 +73,26 @@ public class OrbitalLaser implements ModInitializer {
 			new DesignatorItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).setId(key)));
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
-			STRIKES.forEach(PlasmaStrike::tick);
-			STRIKES.removeIf(PlasmaStrike::finished);
+			STRIKES.forEach(Strike::tick);
+			STRIKES.removeIf(Strike::finished);
 		});
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> STRIKES.clear());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			STRIKES.clear();
+			LOADED.clear();
+		});
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
 			Commands.literal("orbital")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(loadCommand(Laser.PLASMA))
+				.then(loadCommand(Laser.GODLY))
 				.then(Commands.literal("give").executes(c -> {
 					c.getSource().getPlayerOrException().getInventory().add(new ItemStack(designator));
 					return 1;
 				}))
 				.then(Commands.literal("stop").executes(c -> {
 					STRIKES.clear();
-					StrikePayload stop = new StrikePayload(true, 0, 0, 0, 0);
+					StrikePayload stop = new StrikePayload(true, 0, 0, 0, 0, 0);
 					c.getSource().getServer().getPlayerList().getPlayers().forEach(p -> ServerPlayNetworking.send(p, stop));
 					return 1;
 				}))));

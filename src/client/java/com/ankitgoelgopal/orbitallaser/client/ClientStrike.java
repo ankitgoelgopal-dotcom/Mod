@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import com.ankitgoelgopal.orbitallaser.Laser;
 import com.ankitgoelgopal.orbitallaser.OrbitalLaser;
-import com.ankitgoelgopal.orbitallaser.PlasmaStrike;
+import com.ankitgoelgopal.orbitallaser.Strike;
 import com.ankitgoelgopal.orbitallaser.StrikePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -22,6 +23,7 @@ public final class ClientStrike {
 
 	public static Vec3 target;
 	public static int seed;
+	public static Laser laser = Laser.PLASMA;
 	private static int ticks;
 	private static int next;
 	private static final List<Cue> CUES = new ArrayList<>();
@@ -42,26 +44,29 @@ public final class ClientStrike {
 		}
 		target = new Vec3(p.x(), p.y(), p.z());
 		seed = p.seed();
-		float t = PlasmaStrike.FIRE;
-		own(0.0f, "charge", 10, 1);
-		own(3.4f, "lockon", 8, 1);
-		own(t, "fire", 10, 1);
+		laser = Laser.values()[p.laser()];
+		boolean godly = laser == Laser.GODLY;
+		String own = godly ? "godly." : "";
+		float t = Strike.FIRE;
+		own(0.0f, own + "charge", 10, 1);
+		own(3.4f, own + "lockon", 8, 1);
+		own(t, own + "fire", 10, 1);
 		for (float[] boom : new float[][] {{0, 0.42f}, {0.06f, 0.55f}, {0.2f, 0.7f}, {0.5f, 0.5f}}) {
 			vanilla(t + boom[0], "entity.generic.explode", 10, boom[1]);
 		}
 		vanilla(t + 0.05f, "entity.lightning_bolt.thunder", 9, 0.55f);
 		vanilla(t + 0.9f, "entity.lightning_bolt.thunder", 6, 0.75f);
 		for (int i = 0; i < 3; i++) {
-			own(t + 0.2f + i * 3.4f, "beam", 9, 1);
+			own(t + 0.2f + i * 3.4f, own + "beam", 9, 1);
 			own(t + 1.2f + i * 2.6f, "collapse", 8, 0.92f + 0.08f * i);
 		}
-		own(t + 0.6f, "rumble", 9, 0.95f);
-		own(t + 4.2f, "rumble", 8, 0.85f);
-		float[] accents = {1.1f, 2.4f, 3.9f, 5.3f, 6.8f};
+		own(t + 0.6f, own + "rumble", 9, 0.95f);
+		own(t + 4.2f, own + "rumble", 8, 0.85f);
+		float[] accents = godly ? new float[] {1.4f, 3.9f, 6.6f} : new float[] {1.1f, 2.4f, 3.9f, 5.3f, 6.8f};
 		for (int i = 0; i < accents.length; i++) {
-			own(t + accents[i], "crackle", 7 + i % 2, 0.85f + 0.12f * ((i * 3) % 4));
+			own(t + accents[i], godly ? "godly.accent" : "crackle", 7 + i % 2, 0.85f + 0.12f * ((i * 3) % 4));
 		}
-		own(t + 9.2f, "shutdown", 9, 1);
+		own(t + 9.2f, own + "shutdown", 9, 1);
 		CUES.sort(Comparator.comparingDouble(Cue::t));
 
 		// The blast reaches the player at the speed of sound and fades with distance.
@@ -69,9 +74,10 @@ public final class ClientStrike {
 		double distance = mc.player == null ? 0 : mc.player.position().distanceTo(target);
 		float late = (float) (distance / 343.0);
 		float falloff = (float) Math.min(1.4 / (1.0 + distance / 100.0), 1.0);
-		JOLTS.add(new Jolt(t + late, 0.95f * falloff, 3.0f));
-		for (int i = 0; i < 9; i++) {
-			JOLTS.add(new Jolt(t + late + 0.6f + i, 0.22f * falloff, 1.3f));
+		JOLTS.add(new Jolt(t + late, (godly ? 0.8f : 0.95f) * falloff, 3.0f));
+		for (int i = 0; i < (godly ? 6 : 9); i++) {
+			JOLTS.add(godly ? new Jolt(t + late + 0.8f + i * 1.4f, 0.12f * falloff, 1.6f)
+				: new Jolt(t + late + 0.6f + i, 0.22f * falloff, 1.3f));
 		}
 	}
 
@@ -111,7 +117,7 @@ public final class ClientStrike {
 			mc.getSoundManager().play(sound);
 		}
 		ticks++;
-		if (ticks / 20.0f >= PlasmaStrike.LENGTH) {
+		if (ticks / 20.0f >= Strike.LENGTH) {
 			clear(false);
 		}
 	}

@@ -2,8 +2,10 @@ package com.ankitgoelgopal.orbitallaser;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.PriorityQueue;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import net.minecraft.core.BlockPos;
@@ -14,6 +16,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
@@ -26,8 +31,8 @@ import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
-/** Server side of the Plasma strike: a port of strike.rs's plan() and plasma_aftermath(). */
-public final class PlasmaStrike {
+/** Server side of a strike: a port of strike.rs's plan() and its per-laser aftermaths. */
+public final class Strike {
 	public static final float FIRE = 4.0f;
 	public static final float LENGTH = 26.0f;
 	public static final double RANGE = 200.0;
@@ -37,9 +42,6 @@ public final class PlasmaStrike {
 	private static final int VISIT_BUDGET = 250_000;
 	private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
-	private static final int BOWL_R = 32, BOWL_D = 16, SHAFT_R = 9, SHAFT_MIN = 3;
-	private static final String[] LINING = {"obsidian", "black_stained_glass", "tinted_glass", "magma_block", "smooth_basalt"};
-	private static final float[] LINING_SHARE = {0.35f, 0.25f, 0.15f, 0.15f, 0.10f};
 	private static final String[] NATURAL = {"#base_stone_overworld", "#dirt", "#sand", "gravel", "clay", "#terracotta",
 		"blackstone", "smooth_basalt", "smooth_quartz", "calcite", "#coal_ores", "#iron_ores", "#copper_ores"};
 
@@ -79,10 +81,12 @@ public final class PlasmaStrike {
 	private final PriorityQueue<Event> events = new PriorityQueue<>();
 	private final ArrayDeque<Fill> fills = new ArrayDeque<>();
 	private final ArrayDeque<Fill> spare = new ArrayDeque<>();
+	private final Laser laser;
 	private long order;
 	private int ticks;
 
-	public PlasmaStrike(ServerLevel level, Vec3 point, BlockPos hit) {
+	public Strike(ServerLevel level, Vec3 point, BlockPos hit, Laser laser) {
+		this.laser = laser;
 		this.level = level;
 		this.point = point;
 		this.hit = hit.immutable();
@@ -223,7 +227,7 @@ public final class PlasmaStrike {
 		List<int[]> rs = rects(rng, r, rough);
 		for (String tag : NATURAL) {
 			for (int[] q : rs) {
-				fill(t - 0.05f, q[0] - grow, yLo - 1, q[1] - grow, q[2] + grow, yHi, q[3] + grow, LINING[0], tag);
+				fill(t - 0.05f, q[0] - grow, yLo - 1, q[1] - grow, q[2] + grow, yHi, q[3] + grow, laser.lining[0], tag);
 			}
 		}
 		for (int[] q : rs) {
@@ -238,19 +242,19 @@ public final class PlasmaStrike {
 			int z = hit.getZ() + round(Math.sin(a) * (r + 1));
 			int s = rng.pick(1, 1, 2);
 			float total = 0;
-			for (int k = 1; k < LINING.length; k++) {
-				total += LINING_SHARE[k];
+			for (int k = 1; k < laser.lining.length; k++) {
+				total += laser.share[k];
 			}
 			float left = (float) rng.next() * total;
-			String blk = LINING[LINING.length - 1];
-			for (int k = 1; k < LINING.length; k++) {
-				if (left < LINING_SHARE[k]) {
-					blk = LINING[k];
+			String blk = laser.lining[laser.lining.length - 1];
+			for (int k = 1; k < laser.lining.length; k++) {
+				if (left < laser.share[k]) {
+					blk = laser.lining[k];
 					break;
 				}
-				left -= LINING_SHARE[k];
+				left -= laser.share[k];
 			}
-			fill(t + 0.05f, x - s, yLo - 1, z - s, x + s, yHi, z + s, blk, LINING[0]);
+			fill(t + 0.05f, x - s, yLo - 1, z - s, x + s, yHi, z + s, blk, laser.lining[0]);
 		}
 	}
 
@@ -290,21 +294,19 @@ public final class PlasmaStrike {
 		}
 
 		// 2. scorched earth
-		int[] radius = {46, 42, 39};
-		String[] to = {"blackstone", "smooth_basalt", "coarse_dirt"};
 		String[] from = {"grass_block", "sand", "dirt"};
-		for (int i = 0; i < radius.length; i++) {
-			for (int[] q : rects(scorch, radius[i], 0.15)) {
+		for (int i = 0; i < from.length; i++) {
+			for (int[] q : rects(scorch, laser.scorchR[i], laser.scorchRough)) {
 				float dt = (float) scorch.next() * 2.2f;
-				fill(t + 0.4f + dt, q[0], by - 3, q[1], q[2], by + 1, q[3], to[i], from[i]);
+				fill(t + 0.4f + dt, q[0], by - 3, q[1], q[2], by + 1, q[3], laser.scorch[i], from[i]);
 			}
 		}
 
 		// 3. the bowl: a rough paraboloid
-		for (int d = 0; d < BOWL_D; d += 2) {
-			int r = Math.max((int) (BOWL_R * Math.sqrt(1.0 - d / (BOWL_D + 0.5))), 3);
+		for (int d = 0; d < laser.bowlD; d += 2) {
+			int r = Math.max((int) (laser.bowlR * Math.sqrt(1.0 - d / (laser.bowlD + 0.5))), 3);
 			float tl = t + 0.5f + d * 0.28f;
-			dig(bowl, r, by - d - 1, by - d, tl, 0.14, 2);
+			dig(bowl, r, by - d - 1, by - d, tl, laser.bowlRough, 2);
 			mottle(bowl, r, by - d - 1, by - d, tl, 16);
 			for (int k = 0; k < 3; k++) {
 				float dt = (float) bowl.uniform(0.0, 0.25);
@@ -313,33 +315,45 @@ public final class PlasmaStrike {
 				groundSound(tl + dt, name, 9, pitch);
 			}
 		}
-		disc(bowl, t + 4.2f, BOWL_R - 4, by - BOWL_D, by - BOWL_D + 1, "magma_block", 0.2, "obsidian");
+		disc(bowl, t + 4.2f, laser.bowlR - 4, by - laser.bowlD, by - laser.bowlD + 1, laser.floorBlock, laser.floorRough, laser.floorReplaces);
 
 		// 4. the shaft, down to bedrock
-		int steps = Math.max((by - BOWL_D - floor) / 4 + 1, 1);
+		int steps = Math.max((by - laser.bowlD - floor) / 4 + 1, 1);
 		for (int i = 0; i < steps; i++) {
-			int yHi = by - BOWL_D - 4 * i;
+			int yHi = by - laser.bowlD - 4 * i;
 			if (yHi < floor) {
 				break;
 			}
-			int r = Math.max(round(SHAFT_R - i * (double) (SHAFT_R - SHAFT_MIN) / 14.0), SHAFT_MIN);
+			int r = Math.max(round(laser.shaftR - i * (double) (laser.shaftR - laser.shaftMin) / 14.0), laser.shaftMin);
 			float ts = t + 1.2f + i * (8.2f / steps);
-			dig(shaft, r, Math.max(yHi - 3, floor), yHi, ts, 0.06, 1);
+			dig(shaft, r, Math.max(yHi - 3, floor), yHi, ts, laser.shaftRough, 1);
 			mottle(shaft, r, Math.max(yHi - 3, floor), yHi, ts, 3);
 			groundSound(ts, yHi < 0 ? "block.deepslate.break" : "block.stone.break", 8, (float) shaft.uniform(0.5, 0.8));
 			if (i % 2 == 0) {
 				groundSound(ts + 0.1f, "block.gravel.break", 6, (float) shaft.uniform(0.6, 0.9));
 			}
 			double x = bx + 0.5, z = bz + 0.5;
-			particles(ts, ParticleTypes.FLAME, x, by + 1, z, 60, r * 0.6, 3, r * 0.6, 0.25);
-			particles(ts, ParticleTypes.LAVA, x, yHi, z, 25, r * 0.4, 1, r * 0.4, 0);
+			if (laser == Laser.PLASMA) {
+				particles(ts, ParticleTypes.FLAME, x, by + 1, z, 60, r * 0.6, 3, r * 0.6, 0.25);
+				particles(ts, ParticleTypes.LAVA, x, yHi, z, 25, r * 0.4, 1, r * 0.4, 0);
+			} else {
+				particles(ts, ParticleTypes.END_ROD, x, by + 1, z, 80, r * 0.6, 3, r * 0.6, 0.15);
+				particles(ts, ParticleTypes.WAX_ON, x, yHi, z, 40, r * 0.4, 2, r * 0.4, 0.5);
+			}
 		}
 		// 5. the bottom of the shaft
 		float tb = t + 9.6f;
-		disc(shaft, tb, 3, floor, floor, "magma_block", 0.0, null);
-		disc(shaft, tb + 0.1f, 2, floor + 1, floor + 3, "lava", 0.0, null);
-
-		aftermath(after, bx, by, bz);
+		if (laser == Laser.PLASMA) {
+			disc(shaft, tb, 3, floor, floor, "magma_block", 0.0, null);
+			disc(shaft, tb + 0.1f, 2, floor + 1, floor + 3, "lava", 0.0, null);
+			plasmaAftermath(after, bx, by, bz);
+		} else {
+			disc(shaft, tb, 4, floor, floor, "gold_block", 0.0, null);
+			disc(shaft, tb + 0.1f, 3, floor + 1, floor + 1, "sea_lantern", 0.0, null);
+			disc(shaft, tb + 0.2f, 1, floor + 2, floor + 8, "glowstone", 0.0, null);
+			godlyAftermath(after, bx, by, bz);
+			at(t + 1.0f, this::bless);
+		}
 		impactParticles();
 
 		for (float tk : new float[] {0.15f, 0.9f, 2.5f, 5.0f, 8.0f}) {
@@ -347,25 +361,25 @@ public final class PlasmaStrike {
 		}
 	}
 
-	private void aftermath(Rng rng, int bx, int by, int bz) {
+	private void plasmaAftermath(Rng rng, int bx, int by, int bz) {
 		float t = FIRE;
 		surfaceSound(t + 5.0f, bx, bz, "block.lava.ambient", 3, 0.6f);
 		surfaceSound(t + 19.0f, bx, bz, "block.fire.extinguish", 3, 0.7f);
 		for (int k = 0; k < 8; k++) {
 			double a = rng.uniform(0.0, 2.0 * Math.PI);
-			double rr = rng.uniform(SHAFT_R + 3, BOWL_R - 6);
+			double rr = rng.uniform(laser.shaftR + 3, laser.bowlR - 6);
 			int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
 			for (String blk : new String[] {"obsidian", "magma_block", "black_stained_glass"}) {
 				surfaceFill(t + 4.6f + k * 0.2f, x, z, 1, -1, "lava", blk);
 			}
 		}
-		int span = BOWL_R + 3;
-		for (int y0 = by - BOWL_D - 2; y0 < by + 2; y0 += 5) {
+		int span = laser.bowlR + 3;
+		for (int y0 = by - laser.bowlD - 2; y0 < by + 2; y0 += 5) {
 			fill(t + 19.0f, bx - span, y0, bz - span, bx + span, Math.min(y0 + 4, by + 1), bz + span, "obsidian", "lava");
 		}
 		for (int i = 0; i < 36; i++) {
 			double a = rng.uniform(0.0, 2.0 * Math.PI);
-			double rr = rng.uniform(BOWL_R + 1, 39.0);
+			double rr = rng.uniform(laser.bowlR + 1, 39.0);
 			float dt = (float) rng.uniform(0.0, 3.0);
 			surfaceFill(t + 2.0f + dt, bx + round(Math.cos(a) * rr), bz + round(Math.sin(a) * rr), 0, 0, "fire", "keep");
 		}
@@ -395,10 +409,36 @@ public final class PlasmaStrike {
 		float t = FIRE;
 		double x = round(point.x * 100) / 100.0, y = round(point.y * 100) / 100.0, z = round(point.z * 100) / 100.0;
 		particles(t, ParticleTypes.EXPLOSION_EMITTER, x, y + 1, z, 1, 0, 0, 0, 0);
-		particles(t + 0.05f, shards("blackstone"), x, y + 1, z, 700, 3, 1, 3, 2.2);
+		particles(t + 0.05f, shards(laser == Laser.PLASMA ? "blackstone" : "calcite"), x, y + 1, z, 700, 3, 1, 3, 2.2);
 		particles(t + 0.1f, shards("stone"), x, y + 1, z, 500, 5, 1, 5, 1.6);
-		for (int i = 0; i < 18; i++) {
-			particles(t + 0.3f + i * 0.5f, ParticleTypes.ELECTRIC_SPARK, x, y + 3, z, 70, 5, 6, 5, 0.8);
+		if (laser == Laser.PLASMA) {
+			for (int i = 0; i < 18; i++) {
+				particles(t + 0.3f + i * 0.5f, ParticleTypes.ELECTRIC_SPARK, x, y + 3, z, 70, 5, 6, 5, 0.8);
+			}
+			smokePlume(x, y, z);
+		} else {
+			for (int i = 0; i < 8; i++) {
+				double s = 6.0 - i * 0.6;
+				particles(0.3f + i * 0.45f, ParticleTypes.END_ROD, x, y + 0.5, z, 14, s, 0.1, s, 0.01);
+			}
+			for (int i = 0; i < 22; i++) {
+				particles(t + 0.4f + i * 0.6f, ParticleTypes.END_ROD, x, y + 2, z, 45, 9, 2, 9, 0.06);
+				if (i % 2 == 0) {
+					particles(t + 0.6f + i * 0.6f, ParticleTypes.WHITE_ASH, x, y + 30, z, 260, 24, 18, 24, 0);
+				}
+			}
+		}
+	}
+
+	/** Stands in for the shader's smoke column: it rises 11 blocks a second and widens into a crown. */
+	private void smokePlume(double x, double y, double z) {
+		for (float after = 1.5f; after < 18.0f; after += 0.5f) {
+			double top = Math.min((after - 1.0) * 11.0, 90.0);
+			for (double h = 2; h < top; h += 8) {
+				double spread = (3.5 + 0.2 * h) * 0.5;
+				particles(FIRE + after, ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y + h, z, 3, spread, 3, spread, 0.01);
+			}
+			particles(FIRE + after, ParticleTypes.LARGE_SMOKE, x, y + top, z, 40, 9, 2, 9, 0.02);
 		}
 	}
 
@@ -426,6 +466,109 @@ public final class PlasmaStrike {
 
 	private void surfaceSound(float t, int x, int z, String name, float volume, float pitch) {
 		at(t, () -> play(x + 0.5, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z + 0.5, name, volume, pitch));
+	}
+
+	private void bless() {
+		for (ServerPlayer p : level.players()) {
+			if (p.position().distanceToSqr(point) <= 60 * 60) {
+				p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 15 * 20, 1));
+				p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 30 * 20, 1));
+			}
+		}
+	}
+
+	private void setBlockAt(float t, int x, int y, int z, String state) {
+		fill(t, x, y, z, x, y, z, state, null);
+	}
+
+	/** A golden sigil, six quartz pillars, a wave of flowers and rock left hanging (strike.rs godly_aftermath). */
+	private void godlyAftermath(Rng rng, int bx, int by, int bz) {
+		float t = FIRE;
+		double r1 = laser.bowlR + 3, r2 = 40.0;
+		double[][] verts = new double[6][];
+		Set<Long> done = new HashSet<>();
+		for (int k = 0; k < 6; k++) {
+			double a = Math.PI / 6.0 + k * Math.PI / 3.0;
+			verts[k] = new double[] {bx + 0.5 + Math.cos(a) * r2, bz + 0.5 + Math.sin(a) * r2};
+			done.add(BlockPos.asLong((int) Math.floor(verts[k][0]), 0, (int) Math.floor(verts[k][1])));
+		}
+		double[] radii = {r1, r2};
+		float[] starts = {1.6f, 2.4f};
+		for (int ring = 0; ring < 2; ring++) {
+			int n = (int) (2.0 * Math.PI * radii[ring] * 1.3);
+			for (int i = 0; i < n; i++) {
+				double a = i / (double) n * 2.0 * Math.PI;
+				etch(done, bx + round(Math.cos(a) * radii[ring]), bz + round(Math.sin(a) * radii[ring]), t + starts[ring] + 2.4f * i / n);
+			}
+		}
+		for (int k = 0; k < 6; k++) {
+			double[] a = verts[k], b = verts[(k + 2) % 6];
+			int n = (int) (Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.2);
+			for (int i = 0; i <= n; i++) {
+				double u = i / (double) n;
+				etch(done, (int) Math.floor(a[0] + (b[0] - a[0]) * u), (int) Math.floor(a[1] + (b[1] - a[1]) * u), t + 4.6f + 2.6f * (float) u);
+			}
+		}
+		for (int k = 0; k < 6; k++) {
+			int x = (int) Math.floor(verts[k][0]), z = (int) Math.floor(verts[k][1]);
+			float tl = t + 0.45f + 0.25f * k;
+			at(tl, () -> {
+				int base = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+				fills.add(new Fill(x, base, z, x, base + 9, z, block("quartz_pillar"), null, false));
+			});
+			surfaceFill(tl + 0.1f, x, z, 0, 0, "sea_lantern", null);
+			surfaceFill(tl + 0.15f, x, z, 0, 0, "end_rod", null);
+			surfaceSound(tl, x, z, "block.amethyst_block.resonate", 3, 0.6f);
+		}
+		for (int k = 0; k < 320; k++) {
+			double a = rng.uniform(0.0, 2.0 * Math.PI);
+			double rr = 45.0 + 55.0 * Math.sqrt(rng.next());
+			int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
+			float tl = t + 2.5f + (float) ((rr - 45.0) / 55.0 * 8.0) + (float) rng.uniform(0.0, 0.4);
+			String flower = flower(rng);
+			at(tl, () -> {
+				int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+				if (level.getBlockState(new BlockPos(x, y - 1, z)).is(block("grass_block").getBlock())) {
+					fills.add(new Fill(x, y, z, x, y, z, block(flower), BlockState::isAir, false));
+				}
+			});
+			if (k % 5 == 0) {
+				at(tl, () -> level.sendParticles(ParticleTypes.WAX_ON, true, true, x + 0.5,
+					level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) + 0.6, z + 0.5, 4, 0.4, 0.3, 0.4, 0));
+			}
+		}
+		for (int k = 0; k < 6; k++) {
+			double a = k * 2.0 * Math.PI / 6.0 + rng.uniform(-0.4, 0.4);
+			double rr = rng.uniform(11.0, laser.bowlR - 2);
+			int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
+			int y = by + 15 + (int) Math.floor(rng.next() * 16);
+			int s = rng.pick(2, 2, 3);
+			float tl = t + 5.5f + k * 0.45f;
+			fill(tl, x - s, y, z - s, x + s, y, z + s, "grass_block", null);
+			for (int cx : new int[] {x - s, x + s}) {
+				for (int cz : new int[] {z - s, z + s}) {
+					setBlockAt(tl, cx, y, cz, "air");
+				}
+			}
+			fill(tl, x - s + 1, y - 1, z - s + 1, x + s - 1, y - 1, z + s - 1, "dirt", null);
+			int s2 = Math.max(s - 2, 0);
+			fill(tl, x - s2, y - 2, z - s2, x + s2, y - 2, z + s2, "calcite", null);
+			setBlockAt(tl, x, y - 3, z, "gold_block");
+			int fx = x + rng.pick(-1, 1);
+			setBlockAt(tl, fx, y + 1, z, flower(rng));
+			particles(tl, ParticleTypes.END_ROD, x, y, z, 40, s, 1, s, 0.08);
+			at(tl, () -> play(x, y, z, "block.amethyst_block.chime", 3, 0.7f));
+		}
+	}
+
+	private void etch(Set<Long> done, int x, int z, float t) {
+		if (done.add(BlockPos.asLong(x, 0, z))) {
+			surfaceFill(t, x, z, 0, -1, "gold_block", null);
+		}
+	}
+
+	private static String flower(Rng rng) {
+		return rng.pick("oxeye_daisy", "lily_of_the_valley", "azure_bluet", "white_tulip", "dandelion", "oxeye_daisy", "short_grass");
 	}
 
 	/** Everything but players within 40 blocks of the impact dies. */

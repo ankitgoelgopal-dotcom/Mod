@@ -70,5 +70,68 @@
    }
   ],
   "subtitle": "subtitles.orbital-laser.shutdown"
+ },
+ "godly.lockon": {
+  "sounds": [
+   {
+    "name": "orbital-laser:godly/lockon",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.godly.lockon"
+ },
+ "godly.charge": {
+  "sounds": [
+   {
+    "name": "orbital-laser:godly/charge",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.godly.charge"
+ },
+ "godly.fire": {
+  "sounds": [
+   {
+    "name": "orbital-laser:godly/fire",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.godly.fire"
+ },
+ "godly.beam": {
+  "sounds": [
+   {
+    "name": "orbital-laser:godly/beam",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.godly.beam"
+ },
+ "godly.rumble": {
+  "sounds": [
+   {
+    "name": "orbital-laser:godly/rumble",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.godly.rumble"
+ },
+ "godly.accent": {
+  "sounds": [
+   {
+    "name": "orbital-laser:godly/accent",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.godly.accent"
+ },
+ "godly.shutdown": {
+  "sounds": [
+   {
+    "name": "orbital-laser:godly/shutdown",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.godly.shutdown"
  }
 }

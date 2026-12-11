@@ -42,9 +42,9 @@ public class DesignatorItem extends SpyglassItem {
 			return;
 		}
 		player.stopUsingItem();
-		HitResult hit = player.pick(PlasmaStrike.RANGE, 1.0f, false);
+		HitResult hit = player.pick(Strike.RANGE, 1.0f, false);
 		if (hit.getType() == HitResult.Type.BLOCK) {
-			OrbitalLaser.fire(server, hit.getLocation(), ((BlockHitResult) hit).getBlockPos());
+			OrbitalLaser.fire(server, player, hit.getLocation(), ((BlockHitResult) hit).getBlockPos());
 		} else {
 			player.sendOverlayMessage(Component.literal("NO TARGET IN RANGE"));
 		}
