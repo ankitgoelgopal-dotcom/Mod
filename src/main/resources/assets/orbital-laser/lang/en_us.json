@@ -1,1 +1,11 @@
-{"item.orbital-laser.laser_designator": "Orbital Laser Designator"}
+{
+ "item.orbital-laser.laser_designator": "Orbital Laser Designator",
+ "subtitles.orbital-laser.charge": "Orbital laser: charge",
+ "subtitles.orbital-laser.lockon": "Orbital laser: lockon",
+ "subtitles.orbital-laser.fire": "Orbital laser: fire",
+ "subtitles.orbital-laser.beam": "Orbital laser: beam",
+ "subtitles.orbital-laser.rumble": "Orbital laser: rumble",
+ "subtitles.orbital-laser.crackle": "Orbital laser: crackle",
+ "subtitles.orbital-laser.collapse": "Orbital laser: collapse",
+ "subtitles.orbital-laser.shutdown": "Orbital laser: shutdown"
+}

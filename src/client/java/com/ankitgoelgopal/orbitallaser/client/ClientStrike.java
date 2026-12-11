@@ -1,0 +1,139 @@
+package com.ankitgoelgopal.orbitallaser.client;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import com.ankitgoelgopal.orbitallaser.OrbitalLaser;
+import com.ankitgoelgopal.orbitallaser.PlasmaStrike;
+import com.ankitgoelgopal.orbitallaser.StrikePayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.phys.Vec3;
+
+/** The client's copy of the strike clock: sounds that follow the player, and camera jolts. */
+public final class ClientStrike {
+	private record Cue(float t, Identifier sound, float volume, float pitch) { }
+
+	private record Jolt(float t, float strength, float seconds) { }
+
+	public static Vec3 target;
+	public static int seed;
+	private static int ticks;
+	private static int next;
+	private static final List<Cue> CUES = new ArrayList<>();
+	private static final List<Jolt> JOLTS = new ArrayList<>();
+	private static final List<SoundInstance> PLAYING = new ArrayList<>();
+
+	private ClientStrike() { }
+
+	/** Seconds since the strike began, between ticks. */
+	public static float time() {
+		return (ticks + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)) / 20.0f;
+	}
+
+	public static void receive(StrikePayload p) {
+		clear(p.stop());
+		if (p.stop()) {
+			return;
+		}
+		target = new Vec3(p.x(), p.y(), p.z());
+		seed = p.seed();
+		float t = PlasmaStrike.FIRE;
+		own(0.0f, "charge", 10, 1);
+		own(3.4f, "lockon", 8, 1);
+		own(t, "fire", 10, 1);
+		for (float[] boom : new float[][] {{0, 0.42f}, {0.06f, 0.55f}, {0.2f, 0.7f}, {0.5f, 0.5f}}) {
+			vanilla(t + boom[0], "entity.generic.explode", 10, boom[1]);
+		}
+		vanilla(t + 0.05f, "entity.lightning_bolt.thunder", 9, 0.55f);
+		vanilla(t + 0.9f, "entity.lightning_bolt.thunder", 6, 0.75f);
+		for (int i = 0; i < 3; i++) {
+			own(t + 0.2f + i * 3.4f, "beam", 9, 1);
+			own(t + 1.2f + i * 2.6f, "collapse", 8, 0.92f + 0.08f * i);
+		}
+		own(t + 0.6f, "rumble", 9, 0.95f);
+		own(t + 4.2f, "rumble", 8, 0.85f);
+		float[] accents = {1.1f, 2.4f, 3.9f, 5.3f, 6.8f};
+		for (int i = 0; i < accents.length; i++) {
+			own(t + accents[i], "crackle", 7 + i % 2, 0.85f + 0.12f * ((i * 3) % 4));
+		}
+		own(t + 9.2f, "shutdown", 9, 1);
+		CUES.sort(Comparator.comparingDouble(Cue::t));
+
+		// The blast reaches the player at the speed of sound and fades with distance.
+		Minecraft mc = Minecraft.getInstance();
+		double distance = mc.player == null ? 0 : mc.player.position().distanceTo(target);
+		float late = (float) (distance / 343.0);
+		float falloff = (float) Math.min(1.4 / (1.0 + distance / 100.0), 1.0);
+		JOLTS.add(new Jolt(t + late, 0.95f * falloff, 3.0f));
+		for (int i = 0; i < 9; i++) {
+			JOLTS.add(new Jolt(t + late + 0.6f + i, 0.22f * falloff, 1.3f));
+		}
+	}
+
+	private static void own(float t, String name, float vol, float pitch) {
+		CUES.add(new Cue(t, OrbitalLaser.id(name), Math.min(vol / 10, 1), pitch));
+	}
+
+	private static void vanilla(float t, String name, float vol, float pitch) {
+		CUES.add(new Cue(t, Identifier.withDefaultNamespace(name), Math.min(vol / 10, 1), pitch));
+	}
+
+	private static void clear(boolean silence) {
+		if (silence) {
+			PLAYING.forEach(Minecraft.getInstance().getSoundManager()::stop);
+		}
+		PLAYING.clear();
+		CUES.clear();
+		JOLTS.clear();
+		target = null;
+		ticks = 0;
+		next = 0;
+	}
+
+	public static void reset() {
+		clear(true);
+	}
+
+	public static void tick(Minecraft mc) {
+		if (target == null || mc.isPaused()) {
+			return;
+		}
+		float clock = ticks / 20.0f;
+		while (next < CUES.size() && CUES.get(next).t() <= clock) {
+			Cue c = CUES.get(next++);
+			SoundInstance sound = SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(c.sound()), c.pitch(), c.volume());
+			PLAYING.add(sound);
+			mc.getSoundManager().play(sound);
+		}
+		ticks++;
+		if (ticks / 20.0f >= PlasmaStrike.LENGTH) {
+			clear(false);
+		}
+	}
+
+	/** {up, sideways} camera offset in blocks, or null when still. Jolts add in quadrature and count squared. */
+	public static float[] shakeOffset() {
+		if (target == null) {
+			return null;
+		}
+		float now = time();
+		float sum = 0;
+		for (Jolt j : JOLTS) {
+			float age = now - j.t();
+			if (age >= 0 && age < j.seconds()) {
+				float s = j.strength() * (1 - age / j.seconds());
+				sum += s * s;
+			}
+		}
+		if (sum <= 0) {
+			return null;
+		}
+		float amount = Math.min(sum, 1.0f) * 0.5f;
+		return new float[] {amount * (float) Math.sin(now * 53.0), amount * (float) Math.sin(now * 41.0 + 1.7)};
+	}
+}

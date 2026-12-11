@@ -7,10 +7,15 @@ import java.util.PriorityQueue;
 import java.util.function.Predicate;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -259,9 +264,17 @@ public final class PlasmaStrike {
 		int bx = hit.getX(), by = hit.getY(), bz = hit.getZ();
 		float t = FIRE;
 		Rng main = new Rng((bx * 73_856_093L) ^ (bz * 19_349_663L) ^ by);
-		// The original draws these for its 24 ground-break sounds before the terrain stages; keep the stream in step.
-		for (int i = 0; i < 14 * 2 + 10 * 3; i++) {
-			main.next();
+		// Everything round the impact shattering, then debris raining back down.
+		for (int k = 0; k < 14; k++) {
+			String name = main.pick("block.stone.break", "block.gravel.break", "block.grass.break", "block.wood.break");
+			float pitch = (float) main.uniform(0.5, 0.9);
+			groundSound(t + 0.05f + k * 0.07f, name, 10, pitch);
+		}
+		for (int k = 0; k < 10; k++) {
+			float dt = (float) main.uniform(0.0, 2.5);
+			String name = main.pick("block.stone.break", "block.gravel.break");
+			float pitch = (float) main.uniform(0.6, 1.1);
+			groundSound(t + 1.0f + dt, name, 6, pitch);
 		}
 		Rng blast = stage(main), scorch = stage(main), bowl = stage(main), shaft = stage(main), after = stage(main);
 
@@ -293,8 +306,11 @@ public final class PlasmaStrike {
 			float tl = t + 0.5f + d * 0.28f;
 			dig(bowl, r, by - d - 1, by - d, tl, 0.14, 2);
 			mottle(bowl, r, by - d - 1, by - d, tl, 16);
-			for (int k = 0; k < 3 * 3; k++) {
-				bowl.next(); // the bowl's break sounds
+			for (int k = 0; k < 3; k++) {
+				float dt = (float) bowl.uniform(0.0, 0.25);
+				String name = bowl.pick("block.stone.break", "block.gravel.break", "block.grass.break");
+				float pitch = (float) bowl.uniform(0.55, 0.9);
+				groundSound(tl + dt, name, 9, pitch);
 			}
 		}
 		disc(bowl, t + 4.2f, BOWL_R - 4, by - BOWL_D, by - BOWL_D + 1, "magma_block", 0.2, "obsidian");
@@ -310,10 +326,13 @@ public final class PlasmaStrike {
 			float ts = t + 1.2f + i * (8.2f / steps);
 			dig(shaft, r, Math.max(yHi - 3, floor), yHi, ts, 0.06, 1);
 			mottle(shaft, r, Math.max(yHi - 3, floor), yHi, ts, 3);
-			shaft.next(); // break sound pitches
+			groundSound(ts, yHi < 0 ? "block.deepslate.break" : "block.stone.break", 8, (float) shaft.uniform(0.5, 0.8));
 			if (i % 2 == 0) {
-				shaft.next();
+				groundSound(ts + 0.1f, "block.gravel.break", 6, (float) shaft.uniform(0.6, 0.9));
 			}
+			double x = bx + 0.5, z = bz + 0.5;
+			particles(ts, ParticleTypes.FLAME, x, by + 1, z, 60, r * 0.6, 3, r * 0.6, 0.25);
+			particles(ts, ParticleTypes.LAVA, x, yHi, z, 25, r * 0.4, 1, r * 0.4, 0);
 		}
 		// 5. the bottom of the shaft
 		float tb = t + 9.6f;
@@ -321,6 +340,7 @@ public final class PlasmaStrike {
 		disc(shaft, tb + 0.1f, 2, floor + 1, floor + 3, "lava", 0.0, null);
 
 		aftermath(after, bx, by, bz);
+		impactParticles();
 
 		for (float tk : new float[] {0.15f, 0.9f, 2.5f, 5.0f, 8.0f}) {
 			at(t + tk, this::killNearby);
@@ -329,6 +349,8 @@ public final class PlasmaStrike {
 
 	private void aftermath(Rng rng, int bx, int by, int bz) {
 		float t = FIRE;
+		surfaceSound(t + 5.0f, bx, bz, "block.lava.ambient", 3, 0.6f);
+		surfaceSound(t + 19.0f, bx, bz, "block.fire.extinguish", 3, 0.7f);
 		for (int k = 0; k < 8; k++) {
 			double a = rng.uniform(0.0, 2.0 * Math.PI);
 			double rr = rng.uniform(SHAFT_R + 3, BOWL_R - 6);
@@ -358,14 +380,52 @@ public final class PlasmaStrike {
 				int dx = rng.pick(-1, 0, 1), dz = rng.pick(-1, 0, 1);
 				surfaceFill(tl + 0.05f, x + dx, z + dz, 0, 0, rubble(rng), "keep");
 			}
+			debris(tl, x, z, blk);
 			if (k % 3 == 0) {
-				rng.next(); // landing sound pitch
+				surfaceSound(tl, x, z, "block.basalt.break", 2.5f, (float) rng.uniform(0.5, 0.8));
 			}
 		}
 	}
 
 	private static String rubble(Rng rng) {
 		return rng.pick("cobblestone", "cobbled_deepslate", "blackstone", "gravel", "magma_block", "obsidian", "basalt", "cobblestone");
+	}
+
+	private void impactParticles() {
+		float t = FIRE;
+		double x = round(point.x * 100) / 100.0, y = round(point.y * 100) / 100.0, z = round(point.z * 100) / 100.0;
+		particles(t, ParticleTypes.EXPLOSION_EMITTER, x, y + 1, z, 1, 0, 0, 0, 0);
+		particles(t + 0.05f, shards("blackstone"), x, y + 1, z, 700, 3, 1, 3, 2.2);
+		particles(t + 0.1f, shards("stone"), x, y + 1, z, 500, 5, 1, 5, 1.6);
+		for (int i = 0; i < 18; i++) {
+			particles(t + 0.3f + i * 0.5f, ParticleTypes.ELECTRIC_SPARK, x, y + 3, z, 70, 5, 6, 5, 0.8);
+		}
+	}
+
+	private static ParticleOptions shards(String name) {
+		return new BlockParticleOption(ParticleTypes.BLOCK, block(name));
+	}
+
+	private void particles(float t, ParticleOptions type, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
+		at(t, () -> level.sendParticles(type, true, true, x, y, z, count, dx, dy, dz, speed));
+	}
+
+	private void debris(float t, int x, int z, String blk) {
+		at(t, () -> level.sendParticles(shards(blk), true, true, x + 0.5,
+			level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) + 0.5, z + 0.5, 18, 0.5, 0.4, 0.5, 0.2));
+	}
+
+	private void play(double x, double y, double z, String name, float volume, float pitch) {
+		level.playSound(null, x, y, z, SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace(name)), SoundSource.BLOCKS, volume, pitch);
+	}
+
+	/** A vanilla sound out of the impact, vol out of 10. */
+	private void groundSound(float t, String name, float vol, float pitch) {
+		at(t, () -> play(hit.getX() + 0.5, hit.getY() + 0.5, hit.getZ() + 0.5, name, Math.min(vol / 10, 1) * 4, pitch));
+	}
+
+	private void surfaceSound(float t, int x, int z, String name, float volume, float pitch) {
+		at(t, () -> play(x + 0.5, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z + 0.5, name, volume, pitch));
 	}
 
 	/** Everything but players within 40 blocks of the impact dies. */

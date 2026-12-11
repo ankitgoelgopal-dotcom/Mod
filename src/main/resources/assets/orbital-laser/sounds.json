@@ -1,0 +1,74 @@
+{
+ "charge": {
+  "sounds": [
+   {
+    "name": "orbital-laser:charge",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.charge"
+ },
+ "lockon": {
+  "sounds": [
+   {
+    "name": "orbital-laser:lockon",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.lockon"
+ },
+ "fire": {
+  "sounds": [
+   {
+    "name": "orbital-laser:fire",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.fire"
+ },
+ "beam": {
+  "sounds": [
+   {
+    "name": "orbital-laser:beam",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.beam"
+ },
+ "rumble": {
+  "sounds": [
+   {
+    "name": "orbital-laser:rumble",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.rumble"
+ },
+ "crackle": {
+  "sounds": [
+   {
+    "name": "orbital-laser:crackle",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.crackle"
+ },
+ "collapse": {
+  "sounds": [
+   {
+    "name": "orbital-laser:collapse",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.collapse"
+ },
+ "shutdown": {
+  "sounds": [
+   {
+    "name": "orbital-laser:shutdown",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.shutdown"
+ }
+}
