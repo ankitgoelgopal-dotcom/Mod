@@ -3,11 +3,14 @@ on: { push: { branches: [port], paths: ['.github/workflows/probe.yml'] } }
 jobs:
   probe:
     runs-on: ubuntu-24.04
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'microsoft' }
       - run: |
+          exec > /tmp/out.txt 2>&1
+          set -x; set +x
           chmod +x gradlew && ./gradlew -q compileClientJava
           cat > /tmp/cp.gradle <<'G'
           allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
@@ -35,3 +38,7 @@ jobs:
           J client.renderer.state.level.CameraRenderState ' pos|class'
           for c in $(unzip -Z1 $(echo "$CP" | tr ':' '\n' | grep -E 'fabric-rendering-v1' | head -1) | grep -E 'api/client/rendering/v1/(level|world)/.*class$' | sed 's/.class$//;s#/#.#g'); do echo "=== $c"; javap -cp "$CP" "$c"; done
           ls ~/.gradle/caches >/dev/null
+      - if: always()
+        run: |
+          mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/probe-out
