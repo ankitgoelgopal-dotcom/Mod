@@ -18,23 +18,15 @@ jobs:
           J() { echo "=== $1"; javap -cp "$CP" "$1" | grep -E "${2:-public}" | sed 's/net\.minecraft\.//g;s/com\.mojang\.blaze3d\.//g;s/java\.[a-z]*\.//g'; }
           {
           R=com.mojang.renderpearl.api
-          J $R.pipeline.RenderPipeline\$Builder 'with|without|set|build|Blend|Depth|Shader|Format|Topology'
-          J $R.pipeline.RenderPipeline\$Snippet
-          J $R.commands.RenderPass 'set|draw|bind'
-          J $R.commands.CommandEncoder 'createRenderPass|copy'
-          J $R.device.GpuDevice 'create|Texture|Buffer'
-          J $R.buffers.GpuBuffer 'public'
-          J $R.buffers.GpuBufferSlice 'public'
-          J $R.buffers.BufferUsage 'public|USAGE'
-          J $R.pipeline.UniformType 'public'
-          J $R.textures.GpuSampler 'public'
-          J com.mojang.blaze3d.systems.SamplerCache 'public'
-          J com.mojang.blaze3d.pipeline.TextureTarget 'public'
-          J net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents 'public'
-          J net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext 'public'
-          echo "=== POST snippet users"; javap -c -p -cp "$CP" net.minecraft.client.renderer.RenderPipelines | grep -B2 -A14 "POST_PROCESSING_SNIPPET" | grep -E "ldc|invoke|getstatic" | sed 's/com\/mojang\///g;s/net\/minecraft\///g' | head -40
-          for j in $(echo "$CP" | tr ':' '\n' | grep -iE 'minecraft'); do unzip -p $j assets/minecraft/shaders/post/blit.fsh 2>/dev/null; unzip -l $j 2>/dev/null | grep -E "shaders/(post|core)/(blit|box_blur|entity_outline)" ; done
-          echo "=== mat"; javap -c -p -cp "$CP" net.minecraft.client.renderer.state.level.CameraRenderState | head -2
+          J $R.pipeline.BindGroupLayout 'public'
+          J $R.pipeline.BindGroupLayout\$Builder 'public'
+          J $R.pipeline.BindGroupLayout\$Entry 'public'
+          J $R.pipeline.ColorTargetState 'public'
+          J $R.pipeline.BlendFunction 'public static'
+          J com.mojang.blaze3d.systems.RenderSystem 'CompiledPipeline|bindDefault|getDevice'
+          echo "=== POST_PROCESSING_SNIPPET init"; javap -c -p -cp "$CP" net.minecraft.client.renderer.RenderPipelines | grep -B30 "putstatic.*POST_PROCESSING_SNIPPET" | grep -E "ldc|invoke|getstatic" | sed 's/com\/mojang\///g;s/net\/minecraft\///g;s/renderpearl\/api\///g' | cut -c1-200
+          echo "=== blit pipeline"; javap -c -p -cp "$CP" net.minecraft.client.renderer.RenderPipelines | grep -B12 -A12 'ldc.*"pipeline/blit_screen"' | grep -E "ldc|invoke|getstatic" | sed 's/com\/mojang\///g;s/net\/minecraft\///g;s/renderpearl\/api\///g' | cut -c1-200
+          echo "=== gametest gradle"; ls ~/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api 2>/dev/null | head -50 | tr '\n' ' '; grep -n "gametest\|fabricApi\|runs" build.gradle
                     } > /tmp/out.txt 2>&1
           echo "EXIT 0 $GITHUB_SHA" >> /tmp/out.txt
           mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
