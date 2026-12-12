@@ -18,15 +18,22 @@ jobs:
           J() { echo "=== $1"; javap -cp "$CP" "$1" | grep -E "${2:-public}" | sed 's/net\.minecraft\.//g;s/com\.mojang\.blaze3d\.//g;s/java\.[a-z]*\.//g'; }
           {
           R=com.mojang.renderpearl.api
-          J $R.pipeline.BindGroupLayout 'public'
-          J $R.pipeline.BindGroupLayout\$Builder 'public'
-          J $R.pipeline.BindGroupLayout\$Entry 'public'
-          J $R.pipeline.ColorTargetState 'public'
-          J $R.pipeline.BlendFunction 'public static'
-          J com.mojang.blaze3d.systems.RenderSystem 'CompiledPipeline|bindDefault|getDevice'
-          echo "=== POST_PROCESSING_SNIPPET init"; javap -c -p -cp "$CP" net.minecraft.client.renderer.RenderPipelines | grep -B30 "putstatic.*POST_PROCESSING_SNIPPET" | grep -E "ldc|invoke|getstatic" | sed 's/com\/mojang\///g;s/net\/minecraft\///g;s/renderpearl\/api\///g' | cut -c1-200
-          echo "=== blit pipeline"; javap -c -p -cp "$CP" net.minecraft.client.renderer.RenderPipelines | grep -B12 -A12 'ldc.*"pipeline/blit_screen"' | grep -E "ldc|invoke|getstatic" | sed 's/com\/mojang\///g;s/net\/minecraft\///g;s/renderpearl\/api\///g' | cut -c1-200
-          echo "=== gametest gradle"; ls ~/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api 2>/dev/null | head -50 | tr '\n' ' '; grep -n "gametest\|fabricApi\|runs" build.gradle
+          J $R.textures.GpuTexture 'public'
+          J $R.textures.GpuTextureView 'public'
+          J $R.GpuFormat 'static final|public'
+          J $R.textures.FilterMode 'static'
+          J $R.textures.AddressMode 'static'
+          J net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents\$EndMain 'public'
+          J net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext 'public'
+          J net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext\$Immutable 'public'
+          J net.minecraft.client.renderer.state.level.LevelRenderState 'public .*(Camera|camera|Time|time)'
+          J net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest 'public'
+          J net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldBuilder 'public'
+          J net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext 'public'
+          J net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext 'public'
+          J net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions 'public'
+          echo "=== gametest in loom"; unzip -p $(echo "$CP" | tr ':' '\n' | grep fabric-client-gametest | head -1) fabric.mod.json | head -40
+          echo "=== uses"; grep -rn "client-gametest\|clientGametest" ~/.gradle/caches/fabric-loom 2>/dev/null | head -3; grep -n "loom\|fabricApi" build.gradle | head
                     } > /tmp/out.txt 2>&1
           echo "EXIT 0 $GITHUB_SHA" >> /tmp/out.txt
           mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
