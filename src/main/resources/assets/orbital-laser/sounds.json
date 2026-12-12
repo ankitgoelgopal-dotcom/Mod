@@ -133,5 +133,68 @@
    }
   ],
   "subtitle": "subtitles.orbital-laser.godly.shutdown"
+ },
+ "blackhole.lockon": {
+  "sounds": [
+   {
+    "name": "orbital-laser:blackhole/lockon",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.blackhole.lockon"
+ },
+ "blackhole.charge": {
+  "sounds": [
+   {
+    "name": "orbital-laser:blackhole/charge",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.blackhole.charge"
+ },
+ "blackhole.fire": {
+  "sounds": [
+   {
+    "name": "orbital-laser:blackhole/fire",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.blackhole.fire"
+ },
+ "blackhole.beam": {
+  "sounds": [
+   {
+    "name": "orbital-laser:blackhole/beam",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.blackhole.beam"
+ },
+ "blackhole.rumble": {
+  "sounds": [
+   {
+    "name": "orbital-laser:blackhole/rumble",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.blackhole.rumble"
+ },
+ "blackhole.accent": {
+  "sounds": [
+   {
+    "name": "orbital-laser:blackhole/accent",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.blackhole.accent"
+ },
+ "blackhole.shutdown": {
+  "sounds": [
+   {
+    "name": "orbital-laser:blackhole/shutdown",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.blackhole.shutdown"
  }
 }

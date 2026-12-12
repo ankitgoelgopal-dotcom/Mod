@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Fires each ported laser in a real client and takes screenshots (run with -Dfabric.client.gametest). */
 public class OrbitalLaserGameTest implements FabricClientGameTest {
-	private static final float[] SHOTS = {2.0f, 4.3f, 5.5f, 7.5f, 11.0f, 16.0f};
+	private static final float[] SHOTS = {2.0f, 4.3f, 5.5f, 7.5f, 11.0f, 14.3f, 16.0f};
 
 	@Override
 	public void runTest(ClientGameTestContext context) {

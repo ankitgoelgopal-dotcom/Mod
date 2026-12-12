@@ -14,5 +14,12 @@
  "subtitles.orbital-laser.godly.beam": "Godly laser: beam",
  "subtitles.orbital-laser.godly.rumble": "Godly laser: rumble",
  "subtitles.orbital-laser.godly.accent": "Godly laser: accent",
- "subtitles.orbital-laser.godly.shutdown": "Godly laser: shutdown"
+ "subtitles.orbital-laser.godly.shutdown": "Godly laser: shutdown",
+ "subtitles.orbital-laser.blackhole.lockon": "Black hole: lockon",
+ "subtitles.orbital-laser.blackhole.charge": "Black hole: charge",
+ "subtitles.orbital-laser.blackhole.fire": "Black hole: fire",
+ "subtitles.orbital-laser.blackhole.beam": "Black hole: beam",
+ "subtitles.orbital-laser.blackhole.rumble": "Black hole: rumble",
+ "subtitles.orbital-laser.blackhole.accent": "Black hole: accent",
+ "subtitles.orbital-laser.blackhole.shutdown": "Black hole: shutdown"
 }

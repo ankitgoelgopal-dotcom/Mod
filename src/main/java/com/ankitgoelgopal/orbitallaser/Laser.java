@@ -2,42 +2,85 @@ package com.ankitgoelgopal.orbitallaser;
 
 /** The lasers ported so far, with their numbers from lasers.rs. */
 public enum Laser {
-	PLASMA("plasma", 32, 16, 0.14, 9, 3, 0.06,
-		new String[] {"obsidian", "black_stained_glass", "tinted_glass", "magma_block", "smooth_basalt"},
-		new float[] {0.35f, 0.25f, 0.15f, 0.15f, 0.10f},
-		new int[] {46, 42, 39}, new String[] {"blackstone", "smooth_basalt", "coarse_dirt"}, 0.15,
-		"magma_block", 0.2, "obsidian"),
-	GODLY("godly", 28, 14, 0.0, 6, 6, 0.0,
-		new String[] {"smooth_quartz", "calcite", "gold_block", "quartz_bricks"},
-		new float[] {0.45f, 0.3f, 0.12f, 0.13f},
-		new int[] {42, 38, 36}, new String[] {"smooth_quartz", "smooth_quartz", "calcite"}, 0.0,
-		"gold_block", 0.0, "smooth_quartz");
+	PLASMA("plasma", 0, 26.0f,
+		rows(r(46, "blackstone", 0.15, "grass_block"), r(42, "smooth_basalt", 0.15, "sand"), r(39, "coarse_dirt", 0.15, "dirt")),
+		32, 16, 0.14, 9, 3, 0.06,
+		lining("obsidian", 0.35, "black_stained_glass", 0.25, "tinted_glass", 0.15, "magma_block", 0.15, "smooth_basalt", 0.10),
+		"magma_block", 0.2, "obsidian",
+		new int[][] {{3, 0, 0}, {2, 1, 3}}, new String[] {"magma_block", "lava"},
+		new Part("flame", 3, 0.25, 60), new Part("lava", 1, 0, 25), "blackstone"),
+	GODLY("godly", 1, 26.0f,
+		rows(r(42, "smooth_quartz", 0, "grass_block"), r(38, "smooth_quartz", 0, "sand"), r(36, "calcite", 0, "dirt")),
+		28, 14, 0.0, 6, 6, 0.0,
+		lining("smooth_quartz", 0.45, "calcite", 0.3, "gold_block", 0.12, "quartz_bricks", 0.13),
+		"gold_block", 0.0, "smooth_quartz",
+		new int[][] {{4, 0, 0}, {3, 1, 1}, {1, 2, 8}}, new String[] {"gold_block", "sea_lantern", "glowstone"},
+		new Part("end_rod", 3, 0.15, 80), new Part("wax_on", 2, 0.5, 40), "calcite"),
+	BLACKHOLE("blackhole", 2, 26.0f,
+		rows(r(48, "sculk", 0.12, "grass_block"), r(44, "tuff", 0.12, "sand"), r(41, "deepslate", 0.12, "dirt")),
+		34, 20, 0.05, 8, 8, 0.0,
+		lining("obsidian", 0.35, "crying_obsidian", 0.25, "black_concrete", 0.2, "sculk", 0.12, "amethyst_block", 0.08),
+		"crying_obsidian", 0.1, "obsidian",
+		new int[][] {{4, 0, 0}, {2, 1, 1}, {1, 2, 3}}, new String[] {"crying_obsidian", "amethyst_block", "obsidian"},
+		new Part("portal", 3, 3, 220), new Part("reverse_portal", 2, 0.2, 60), "crying_obsidian");
+
+	/** A scorch ring: radius, what it turns into, how rough its edge is, and what it replaces. */
+	record Row(int radius, String block, double rough, String replaces) { }
+
+	/** A particle burst down the shaft: its kind, vertical spread, speed and count (the horizontal spread follows the shaft). */
+	record Part(String type, double dy, double speed, int count) { }
 
 	public final String key;
+	public final int index;
+	public final float length;
+	final Row[] scorch;
 	final int bowlR, bowlD, shaftR, shaftMin;
-	final double bowlRough, shaftRough, scorchRough, floorRough;
-	final String[] lining, scorch;
+	final double bowlRough, shaftRough, floorRough;
+	final String[] lining;
 	final float[] share;
-	final int[] scorchR;
-	final String floorBlock, floorReplaces;
+	final String floorBlock, floorReplaces, shard;
+	final int[][] bottom;
+	final String[] bottomBlock;
+	final Part partA, partB;
 
-	Laser(String key, int bowlR, int bowlD, double bowlRough, int shaftR, int shaftMin, double shaftRough,
-			String[] lining, float[] share, int[] scorchR, String[] scorch, double scorchRough,
-			String floorBlock, double floorRough, String floorReplaces) {
+	Laser(String key, int index, float length, Row[] scorch, int bowlR, int bowlD, double bowlRough, int shaftR, int shaftMin,
+			double shaftRough, Object[] lining, String floorBlock, double floorRough, String floorReplaces,
+			int[][] bottom, String[] bottomBlock, Part partA, Part partB, String shard) {
 		this.key = key;
+		this.index = index;
+		this.length = length;
+		this.scorch = scorch;
 		this.bowlR = bowlR;
 		this.bowlD = bowlD;
 		this.bowlRough = bowlRough;
 		this.shaftR = shaftR;
 		this.shaftMin = shaftMin;
 		this.shaftRough = shaftRough;
-		this.lining = lining;
-		this.share = share;
-		this.scorchR = scorchR;
-		this.scorch = scorch;
-		this.scorchRough = scorchRough;
+		this.lining = new String[lining.length / 2];
+		this.share = new float[lining.length / 2];
+		for (int i = 0; i < this.lining.length; i++) {
+			this.lining[i] = (String) lining[2 * i];
+			this.share[i] = ((Double) lining[2 * i + 1]).floatValue();
+		}
 		this.floorBlock = floorBlock;
 		this.floorRough = floorRough;
 		this.floorReplaces = floorReplaces;
+		this.bottom = bottom;
+		this.bottomBlock = bottomBlock;
+		this.partA = partA;
+		this.partB = partB;
+		this.shard = shard;
+	}
+
+	private static Row[] rows(Row... rows) {
+		return rows;
+	}
+
+	private static Row r(int radius, String block, double rough, String replaces) {
+		return new Row(radius, block, rough, replaces);
+	}
+
+	private static Object[] lining(Object... pairs) {
+		return pairs;
 	}
 }

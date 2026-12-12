@@ -50,8 +50,8 @@ public class OrbitalLaser implements ModInitializer {
 	public static void fire(ServerLevel level, ServerPlayer player, Vec3 point, BlockPos block) {
 		if (!busy()) {
 			Laser laser = LOADED.getOrDefault(player.getUUID(), Laser.PLASMA);
-			STRIKES.add(new Strike(level, point, block, laser));
 			int seed = (int) (level.getGameTime() % 997) + 1;
+			STRIKES.add(new Strike(level, point, block, laser, seed));
 			StrikePayload payload = new StrikePayload(false, point.x, point.y, point.z, seed, laser.ordinal());
 			level.players().forEach(p -> ServerPlayNetworking.send(p, payload));
 		}
@@ -67,6 +67,15 @@ public class OrbitalLaser implements ModInitializer {
 			c.getSource().sendSuccess(() -> Component.literal("Loaded: " + laser.name()), false);
 			return 1;
 		});
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> orbital() {
+		LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("orbital")
+			.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+		for (Laser laser : Laser.values()) {
+			root.then(loadCommand(laser));
+		}
+		return root;
 	}
 
 	@Override
@@ -87,10 +96,7 @@ public class OrbitalLaser implements ModInitializer {
 		});
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
-			Commands.literal("orbital")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-				.then(loadCommand(Laser.PLASMA))
-				.then(loadCommand(Laser.GODLY))
+			orbital()
 				.then(Commands.literal("give").executes(c -> {
 					c.getSource().getPlayerOrException().getInventory().add(new ItemStack(designator));
 					return 1;

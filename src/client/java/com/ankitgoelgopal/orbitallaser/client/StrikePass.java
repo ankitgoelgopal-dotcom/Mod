@@ -157,7 +157,7 @@ public final class StrikePass {
 		b.putVec4(reversed ? 1 : 0, 0, 0, 1);
 		b.putVec4(near, far, mc.options.renderDistance().get() * 16.0f, 2.0f * (float) Math.atan(tanHalf));
 		b.putVec4((float) t.x, (float) t.y, (float) t.z, ClientStrike.ticks() / 20.0f);
-		b.putVec4((float) Math.floor(t.x) + 0.5f, (float) Math.floor(t.z) + 0.5f, wing, ClientStrike.laser == Laser.GODLY ? 1 : 0);
+		b.putVec4((float) Math.floor(t.x) + 0.5f, (float) Math.floor(t.z) + 0.5f, wing, ClientStrike.laser.index);
 		b.putVec4(ClientStrike.seed, 1.0f, 0, (float) Math.floor(t.y - 1.0e-4));
 		b.putVec4(0, 0, 0, 0);
 		b.putVec4(0, 0, 0, 0);

@@ -3,6 +3,7 @@ package com.ankitgoelgopal.orbitallaser;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Set;
@@ -22,6 +23,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -82,11 +84,14 @@ public final class Strike {
 	private final ArrayDeque<Fill> fills = new ArrayDeque<>();
 	private final ArrayDeque<Fill> spare = new ArrayDeque<>();
 	private final Laser laser;
+	/** The number the shader draws its random rocks from; the debris it tears up is planned from the same one. */
+	private final int seed;
 	private long order;
 	private int ticks;
 
-	public Strike(ServerLevel level, Vec3 point, BlockPos hit, Laser laser) {
+	public Strike(ServerLevel level, Vec3 point, BlockPos hit, Laser laser, int seed) {
 		this.laser = laser;
+		this.seed = seed;
 		this.level = level;
 		this.point = point;
 		this.hit = hit.immutable();
@@ -280,25 +285,27 @@ public final class Strike {
 			float pitch = (float) main.uniform(0.6, 1.1);
 			groundSound(t + 1.0f + dt, name, 6, pitch);
 		}
-		Rng blast = stage(main), scorch = stage(main), bowl = stage(main), shaft = stage(main), after = stage(main);
+		Rng blastRng = stage(main), scorch = stage(main), bowl = stage(main), shaft = stage(main), after = stage(main);
 
+		int blast = laser == Laser.BLACKHOLE ? 52 : 44;
 		int sky = level.dimension() == Level.OVERWORLD ? 319 : level.dimension() == Level.NETHER ? 122 : 255;
 		int floor = level.dimension() == Level.OVERWORLD ? -59 : level.dimension() == Level.NETHER ? 5 : 1;
 
 		// 1. everything standing above the ground is vaporised
-		disc(blast, t + 0.15f, 44, by + 1, Math.min(by + 60, sky), "air", 0.12, null);
+		disc(blastRng, t + 0.15f, blast, by + 1, Math.min(by + 60, sky), "air", 0.12, null);
 		for (int y = by + 61; y <= sky; y += 20) {
 			int lo = y, top = Math.min(y + 19, sky);
-			List<int[]> rs = rects(blast, 44, 0.12);
+			List<int[]> rs = rects(blastRng, blast, 0.12);
 			at(t + 0.15f, () -> rs.forEach(q -> spare.add(new Fill(q[0], lo, q[1], q[2], top, q[3], block("air"), null, false))));
 		}
 
 		// 2. scorched earth
-		String[] from = {"grass_block", "sand", "dirt"};
-		for (int i = 0; i < from.length; i++) {
-			for (int[] q : rects(scorch, laser.scorchR[i], laser.scorchRough)) {
+		// (the black hole drains the ground only once it has torn its debris up)
+		float scorchAt = laser == Laser.BLACKHOLE ? t + 7.6f : t + 0.4f;
+		for (Laser.Row row : laser.scorch) {
+			for (int[] q : rects(scorch, row.radius(), row.rough())) {
 				float dt = (float) scorch.next() * 2.2f;
-				fill(t + 0.4f + dt, q[0], by - 3, q[1], q[2], by + 1, q[3], laser.scorch[i], from[i]);
+				fill(scorchAt + dt, q[0], by - 3, q[1], q[2], by + 1, q[3], row.block(), row.replaces());
 			}
 		}
 
@@ -333,28 +340,28 @@ public final class Strike {
 				groundSound(ts + 0.1f, "block.gravel.break", 6, (float) shaft.uniform(0.6, 0.9));
 			}
 			double x = bx + 0.5, z = bz + 0.5;
-			if (laser == Laser.PLASMA) {
-				particles(ts, ParticleTypes.FLAME, x, by + 1, z, 60, r * 0.6, 3, r * 0.6, 0.25);
-				particles(ts, ParticleTypes.LAVA, x, yHi, z, 25, r * 0.4, 1, r * 0.4, 0);
-			} else {
-				particles(ts, ParticleTypes.END_ROD, x, by + 1, z, 80, r * 0.6, 3, r * 0.6, 0.15);
-				particles(ts, ParticleTypes.WAX_ON, x, yHi, z, 40, r * 0.4, 2, r * 0.4, 0.5);
-			}
+			particles(ts, particle(laser.partA), x, by + 1, z, laser.partA.count(), r * 0.6, laser.partA.dy(), r * 0.6, laser.partA.speed());
+			particles(ts, particle(laser.partB), x, yHi, z, laser.partB.count(), r * 0.4, laser.partB.dy(), r * 0.4, laser.partB.speed());
+
 		}
 		// 5. the bottom of the shaft
 		float tb = t + 9.6f;
-		if (laser == Laser.PLASMA) {
-			disc(shaft, tb, 3, floor, floor, "magma_block", 0.0, null);
-			disc(shaft, tb + 0.1f, 2, floor + 1, floor + 3, "lava", 0.0, null);
-			plasmaAftermath(after, bx, by, bz);
-		} else {
-			disc(shaft, tb, 4, floor, floor, "gold_block", 0.0, null);
-			disc(shaft, tb + 0.1f, 3, floor + 1, floor + 1, "sea_lantern", 0.0, null);
-			disc(shaft, tb + 0.2f, 1, floor + 2, floor + 8, "glowstone", 0.0, null);
-			godlyAftermath(after, bx, by, bz);
-			at(t + 1.0f, this::bless);
+		for (int k = 0; k < laser.bottom.length; k++) {
+			int[] b = laser.bottom[k];
+			disc(shaft, tb + 0.1f * k, b[0], floor + b[1], floor + b[2], laser.bottomBlock[k], 0.0, null);
+		}
+		switch (laser) {
+			case PLASMA -> plasmaAftermath(after, bx, by, bz);
+			case GODLY -> {
+				godlyAftermath(after, bx, by, bz);
+				at(t + 1.0f, this::bless);
+			}
+			case BLACKHOLE -> blackholeAftermath(after, bx, by, bz);
 		}
 		impactParticles();
+		if (laser == Laser.BLACKHOLE) {
+			blackholeEffects();
+		}
 
 		for (float tk : new float[] {0.15f, 0.9f, 2.5f, 5.0f, 8.0f}) {
 			at(t + tk, this::killNearby);
@@ -409,7 +416,7 @@ public final class Strike {
 		float t = FIRE;
 		double x = round(point.x * 100) / 100.0, y = round(point.y * 100) / 100.0, z = round(point.z * 100) / 100.0;
 		particles(t, ParticleTypes.EXPLOSION_EMITTER, x, y + 1, z, 1, 0, 0, 0, 0);
-		particles(t + 0.05f, shards(laser == Laser.PLASMA ? "blackstone" : "calcite"), x, y + 1, z, 700, 3, 1, 3, 2.2);
+		particles(t + 0.05f, shards(laser.shard), x, y + 1, z, 700, 3, 1, 3, 2.2);
 		particles(t + 0.1f, shards("stone"), x, y + 1, z, 500, 5, 1, 5, 1.6);
 		if (laser == Laser.PLASMA) {
 			for (int i = 0; i < 18; i++) {
@@ -440,6 +447,10 @@ public final class Strike {
 			}
 			particles(FIRE + after, ParticleTypes.LARGE_SMOKE, x, y + top, z, 40, 9, 2, 9, 0.02);
 		}
+	}
+
+	private static ParticleOptions particle(Laser.Part part) {
+		return (ParticleOptions) BuiltInRegistries.PARTICLE_TYPE.getValue(Identifier.withDefaultNamespace(part.type()));
 	}
 
 	private static ParticleOptions shards(String name) {
@@ -569,6 +580,154 @@ public final class Strike {
 
 	private static String flower(Rng rng) {
 		return rng.pick("oxeye_daisy", "lily_of_the_valley", "azure_bluet", "white_tulip", "dandelion", "oxeye_daisy", "short_grass");
+	}
+
+	// ---- the black hole (strike.rs: HOLE_H, BH_END, blackhole_aftermath) ----
+
+	private static final double HOLE_H = 28.0;
+	private static final float BH_END = 10.0f;
+	private static final int DEBRIS = 160;
+
+	private static double fract(double v) {
+		return v - Math.floor(v);
+	}
+
+	/** Runs a command exactly as the original sends it, with the server's authority. */
+	private void command(float t, String text) {
+		at(t, () -> {
+			CommandSourceStack source = level.getServer().createCommandSourceStack().withLevel(level).withSuppressedOutput();
+			level.getServer().getCommands().performPrefixedCommand(source, text);
+		});
+	}
+
+	private static String f(String format, Object... args) {
+		return String.format(Locale.ROOT, format, args);
+	}
+
+	/** The particles round the singularity while it forms, jets and evaporates. */
+	private void blackholeEffects() {
+		float t = FIRE;
+		double x = round(point.x * 100) / 100.0, y = round(point.y * 100) / 100.0, z = round(point.z * 100) / 100.0;
+		double hy = y + HOLE_H;
+		for (int i = 0; i < 12; i++) {
+			double s = 2.0 + i * 0.9;
+			particles(0.4f + i * 0.3f, ParticleTypes.PORTAL, x, hy, z, 40 + i * 12, 0, 0, 0, s);
+		}
+		particles(t, ParticleTypes.SONIC_BOOM, x, hy, z, 1, 0, 0, 0, 0);
+		particles(t + 0.05f, ParticleTypes.SONIC_BOOM, x, y + 2, z, 1, 0, 0, 0, 0);
+		for (int i = 0; i < 24; i++) {
+			float tk = t + 0.3f + i * 0.4f;
+			particles(tk, ParticleTypes.PORTAL, x, hy, z, 260, 0, 0, 0, 16);
+			particles(tk, ParticleTypes.PORTAL, x, hy - 6, z, 120, 0, 0, 0, 7);
+			if (i % 2 == 0) {
+				particles(tk, ParticleTypes.REVERSE_PORTAL, x, (y + hy) / 2, z, 140, 0.6, 12, 0.6, 0.04);
+				particles(tk, ParticleTypes.SQUID_INK, x, y + 1.5, z, 60, 14, 1, 14, 0.05);
+			}
+		}
+		float te = t + BH_END;
+		command(te, f("particle minecraft:flash %s %s %s 0 0 0 0 1 force", x, hy, z));
+		particles(te, ParticleTypes.EXPLOSION_EMITTER, x, hy, z, 3, 2, 2, 2, 0);
+		particles(te, ParticleTypes.END_ROD, x, hy, z, 500, 0, 0, 0, 1.4);
+		particles(te + 0.05f, ParticleTypes.REVERSE_PORTAL, x, hy, z, 700, 1, 1, 1, 2.5);
+	}
+
+	/** The land torn up into spiral arms, rock flung from the disk, streams reaching up to it (blackhole_aftermath). */
+	private void blackholeAftermath(Rng rng, int bx, int by, int bz) {
+		float t = FIRE;
+		for (int i = 0; i < DEBRIS; i++) {
+			double a = fract(i * 0.381966 + seed * 0.1137) * 2.0 * Math.PI;
+			double r0 = 35.0 + 15.0 * fract(i * 0.618034 + seed * 0.1234);
+			int x = (int) Math.floor(point.x + Math.cos(a) * r0), z = (int) Math.floor(point.z + Math.sin(a) * r0);
+			float tl = t + 0.4f + 6.0f * i / DEBRIS + 0.3f * (float) fract(i * 0.7548777f);
+			if (fract(i * 0.2763932 + seed * 0.0517) > 0.78) {
+				fill(tl, x - 1, by - 1, z - 1, x, by, z, "air", null);
+			} else {
+				setBlockAt(tl, x, by, z, "air");
+			}
+			particles(tl, shards("dirt"), x, by + 1, z, 24, 0.8, 0.3, 0.8, 0.3);
+			if (i % 5 == 0) {
+				float pitch = (float) rng.uniform(0.5, 0.8);
+				at(tl, () -> play(x, by, z, "block.rooted_dirt.break", 3, pitch));
+			}
+		}
+		String[] flung = {"dirt", "cobblestone", "stone", "grass_block", "cobbled_deepslate", "oak_log", "gravel"};
+		for (int k = 0; k < 70; k++) {
+			double a = rng.uniform(0.0, 2.0 * Math.PI);
+			double rr = rng.uniform(10.0, 22.0);
+			double x = point.x + Math.cos(a) * rr, z = point.z + Math.sin(a) * rr;
+			double y = by + HOLE_H + rng.uniform(-2.0, 2.0);
+			double sp = rng.uniform(1.0, 1.9);
+			double vx = (Math.sin(a) * 0.9 + Math.cos(a) * 0.45) * sp, vz = (-Math.cos(a) * 0.9 + Math.sin(a) * 0.45) * sp;
+			double vy = rng.uniform(0.1, 0.7);
+			String blk = rng.pick(flung);
+			float tl = t + (float) rng.uniform(1.5, 9.8);
+			command(tl, f("summon minecraft:falling_block %.2f %.2f %.2f {BlockState:{Name:\"minecraft:%s\"},Time:1,DropItem:0b,Motion:[%.3fd,%.3fd,%.3fd]}",
+				x, y, z, blk, vx, vy, vz));
+		}
+		double bowlR = laser.bowlR, hy = by + HOLE_H;
+		String[] arms = {"sculk", "black_concrete", "sculk", "crying_obsidian"};
+		double a0 = rng.uniform(0.0, 2.0 * Math.PI);
+		for (int arm = 0; arm < 4; arm++) {
+			int lastX = Integer.MIN_VALUE, lastZ = Integer.MIN_VALUE;
+			for (int i = 0; i < 150; i++) {
+				double u = i / 149.0;
+				double rr = 44.0 + 56.0 * u;
+				double a = a0 + arm * Math.PI / 2.0 + Math.log(rr / 44.0) * 2.6 + rng.uniform(-0.03, 0.03);
+				int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
+				if (x == lastX && z == lastZ) {
+					continue;
+				}
+				lastX = x;
+				lastZ = z;
+				int w = u < 0.5 ? 1 : 0;
+				String blk = rng.pick(arms);
+				float tl = t + 0.6f + (float) (1.0 - u) * 5.0f;
+				for (String tag : new String[] {"#dirt", "#sand", "#base_stone_overworld"}) {
+					surfaceFill(tl, x, z, w, -1, blk, tag);
+				}
+				if (i % 6 == 0) {
+					at(tl, () -> level.sendParticles(ParticleTypes.PORTAL, true, true, x + 0.5,
+						level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) + 0.5, z + 0.5, 12, 0, 0, 0, 1.5));
+				}
+			}
+		}
+		String[] torn = {"obsidian", "crying_obsidian", "cobbled_deepslate", "blackstone", "obsidian", "amethyst_block"};
+		for (int k = 0; k < 8; k++) {
+			double a = k * Math.PI / 4.0 + rng.uniform(-0.25, 0.25);
+			double r0 = bowlR + rng.uniform(2.0, 6.0);
+			double x0 = bx + 0.5 + Math.cos(a) * r0, z0 = bz + 0.5 + Math.sin(a) * r0;
+			double reach = rng.uniform(0.55, 0.8);
+			float tk = t + 1.5f + k * 0.7f;
+			for (int i = 0; i < 44; i++) {
+				double u = i / 43.0 * reach;
+				double rr = r0 + (7.0 - r0) * u;
+				double aa = a + 0.9 * u * u;
+				double x = bx + 0.5 + Math.cos(aa) * rr, z = bz + 0.5 + Math.sin(aa) * rr;
+				double y = by + (hy - 4.0 - by) * Math.pow(u, 1.4);
+				String blk = u > reach * 0.85 ? "crying_obsidian" : rng.pick(torn);
+				float tl = tk + (float) (u / reach) * 1.6f;
+				setBlockAt(tl, (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), blk);
+				if (i == 0) {
+					int gx = (int) Math.floor(x0), gz = (int) Math.floor(z0);
+					at(tl, () -> fills.add(new Fill(gx, -1, gz, gx, 0, gz, block(blk), null, true)));
+					at(tl, () -> play(x, y, z, "block.sculk_shrieker.shriek", 2, 0.5f));
+				}
+				if (i % 8 == 0) {
+					particles(tl, shards(blk), x, y, z, 10, 0.4, 0.4, 0.4, 0.1);
+				}
+			}
+		}
+		float te = t + BH_END;
+		for (int k = 0; k < 120; k++) {
+			double a = rng.uniform(0.0, 2.0 * Math.PI);
+			double rr = 9.0 + 16.0 * Math.sqrt(rng.next());
+			int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
+			int y = round(hy + rng.uniform(-1.5, 1.5) + Math.sin(a * 2.0) * 2.0);
+			String blk = rng.pick(torn);
+			float tl = te + (float) rng.uniform(0.0, 0.15);
+			setBlockAt(tl, x, y, z, blk);
+		}
+		at(te + 0.2f, () -> play(bx, (int) hy, bz, "block.amethyst_block.resonate", 4, 0.5f));
 	}
 
 	/** Everything but players within 40 blocks of the impact dies. */

@@ -50,8 +50,8 @@ public final class ClientStrike {
 		target = new Vec3(p.x(), p.y(), p.z());
 		seed = p.seed();
 		laser = Laser.values()[p.laser()];
-		boolean godly = laser == Laser.GODLY;
-		String own = godly ? "godly." : "";
+		boolean plasma = laser == Laser.PLASMA, blackhole = laser == Laser.BLACKHOLE;
+		String own = plasma ? "" : laser.key + ".";
 		float t = Strike.FIRE;
 		own(0.0f, own + "charge", 10, 1);
 		own(3.4f, own + "lockon", 8, 1);
@@ -67,11 +67,20 @@ public final class ClientStrike {
 		}
 		own(t + 0.6f, own + "rumble", 9, 0.95f);
 		own(t + 4.2f, own + "rumble", 8, 0.85f);
-		float[] accents = godly ? new float[] {1.4f, 3.9f, 6.6f} : new float[] {1.1f, 2.4f, 3.9f, 5.3f, 6.8f};
+		float[] accents = plasma ? new float[] {1.1f, 2.4f, 3.9f, 5.3f, 6.8f} : new float[] {1.4f, 3.9f, 6.6f};
 		for (int i = 0; i < accents.length; i++) {
-			own(t + accents[i], godly ? "godly.accent" : "crackle", 7 + i % 2, 0.85f + 0.12f * ((i * 3) % 4));
+			own(t + accents[i], plasma ? "crackle" : own + "accent", 7 + i % 2, 0.85f + 0.12f * ((i * 3) % 4));
 		}
 		own(t + 9.2f, own + "shutdown", 9, 1);
+		if (blackhole) {
+			float te = t + 10.0f;
+			vanilla(0.2f, "block.portal.trigger", 8, 0.5f);
+			vanilla(t, "entity.warden.sonic_boom", 10, 0.5f);
+			vanilla(t + 0.1f, "block.end_portal.spawn", 10, 0.6f);
+			vanilla(te, "entity.generic.explode", 10, 0.45f);
+			vanilla(te + 0.02f, "entity.lightning_bolt.thunder", 10, 0.5f);
+			vanilla(te + 0.1f, "block.beacon.deactivate", 10, 0.5f);
+		}
 		CUES.sort(Comparator.comparingDouble(Cue::t));
 
 		// The blast reaches the player at the speed of sound and fades with distance.
@@ -79,10 +88,23 @@ public final class ClientStrike {
 		double distance = mc.player == null ? 0 : mc.player.position().distanceTo(target);
 		float late = (float) (distance / 343.0);
 		float falloff = (float) Math.min(1.4 / (1.0 + distance / 100.0), 1.0);
-		JOLTS.add(new Jolt(t + late, (godly ? 0.8f : 0.95f) * falloff, 3.0f));
-		for (int i = 0; i < (godly ? 6 : 9); i++) {
-			JOLTS.add(godly ? new Jolt(t + late + 0.8f + i * 1.4f, 0.12f * falloff, 1.6f)
-				: new Jolt(t + late + 0.6f + i, 0.22f * falloff, 1.3f));
+		JOLTS.add(new Jolt(t + late, (plasma ? 0.95f : blackhole ? 0.9f : 0.8f) * falloff, 3.0f));
+		if (plasma) {
+			for (int i = 0; i < 9; i++) {
+				JOLTS.add(new Jolt(t + late + 0.6f + i, 0.22f * falloff, 1.3f));
+			}
+		} else if (blackhole) {
+			JOLTS.add(new Jolt(t - 1.0f, 0.3f * falloff, 1.2f));
+			for (int i = 0; i < 9; i++) {
+				JOLTS.add(new Jolt(t + late + 0.5f + i, 0.18f * falloff, 1.2f));
+			}
+			// the evaporation's blast, from the hole 28 blocks up
+			double toHole = mc.player == null ? 0 : mc.player.position().distanceTo(target.add(0, 28, 0));
+			JOLTS.add(new Jolt(t + 10.0f + (float) (toHole / 343.0), 0.95f * (float) Math.min(1.4 / (1.0 + toHole / 100.0), 1.0), 3.0f));
+		} else {
+			for (int i = 0; i < 6; i++) {
+				JOLTS.add(new Jolt(t + late + 0.8f + i * 1.4f, 0.12f * falloff, 1.6f));
+			}
 		}
 	}
 
