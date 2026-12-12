@@ -21,5 +21,7 @@
  "subtitles.orbital-laser.blackhole.beam": "Black hole: beam",
  "subtitles.orbital-laser.blackhole.rumble": "Black hole: rumble",
  "subtitles.orbital-laser.blackhole.accent": "Black hole: accent",
- "subtitles.orbital-laser.blackhole.shutdown": "Black hole: shutdown"
+ "subtitles.orbital-laser.blackhole.shutdown": "Black hole: shutdown",
+ "key.orbital-laser.wheel": "Laser wheel",
+ "key.category.orbital-laser.orbital_laser": "Orbital Laser"
 }

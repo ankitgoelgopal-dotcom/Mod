@@ -23,7 +23,9 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -59,9 +61,12 @@ public final class StrikePass {
 
 	/** The camera of the frame being built, taken while the level is collected (END_MAIN is too early to draw). */
 	private static CameraRenderState latest;
+	private static SkyRenderState sky;
+	private static boolean loggedSky;
 
 	public static void collect(LevelRenderContext context) {
 		latest = context.levelState().cameraRenderState;
+		sky = context.levelState().skyRenderState;
 	}
 
 	/** Called once the level has really been drawn, before the HUD (LevelRendererMixin). */
@@ -151,14 +156,21 @@ public final class StrikePass {
 		b.putMat4f(view).putMat4f(virtual).putMat4f(new Matrix4f(view).invert()).putMat4f(new Matrix4f(virtual).invert());
 		b.putVec4((float) camera.pos.x, (float) camera.pos.y, (float) camera.pos.z, 1);
 		b.putVec4(w, h, 1.0f / w, 1.0f / h);
-		b.putVec4(seconds, frames, 0.25f, partial);
-		b.putVec4(0.35f, 0.9f, 0.25f, 1.2f);
-		b.putVec4(0.47f, 0.66f, 1.0f, 1);
+		// the sky as the game has it now: the sun where it is drawn (it travels east to west), and the sky's own colour
+		float sunAngle = sky == null ? 0 : sky.sunAngle;
+		float timeOfDay = (float) (((sunAngle / (2 * Math.PI) + 0.25) % 1 + 1) % 1);
+		if (!loggedSky) {
+			loggedSky = true;
+			OrbitalLaser.LOGGER.info("sky: sun angle {}, sky colour {}", sunAngle, sky == null ? null : sky.skyColor);
+		}
+		b.putVec4(seconds, frames, timeOfDay, partial);
+		b.putVec4(-Mth.sin(sunAngle), Mth.cos(sunAngle), 0, sunAngle);
+		b.putVec4(sky == null ? 0.47f : sky.skyColor.x(), sky == null ? 0.66f : sky.skyColor.y(), sky == null ? 1.0f : sky.skyColor.z(), 1);
 		b.putVec4(reversed ? 1 : 0, 0, 0, 1);
 		b.putVec4(near, far, mc.options.renderDistance().get() * 16.0f, 2.0f * (float) Math.atan(tanHalf));
 		b.putVec4((float) t.x, (float) t.y, (float) t.z, ClientStrike.ticks() / 20.0f);
-		b.putVec4((float) Math.floor(t.x) + 0.5f, (float) Math.floor(t.z) + 0.5f, wing, ClientStrike.laser.index);
-		b.putVec4(ClientStrike.seed, 1.0f, 0, (float) Math.floor(t.y - 1.0e-4));
+		b.putVec4(ClientStrike.blockX + 0.5f, ClientStrike.blockZ + 0.5f, wing, ClientStrike.laser.index);
+		b.putVec4(ClientStrike.seed, 1.0f, 0, ClientStrike.blockY);
 		b.putVec4(0, 0, 0, 0);
 		b.putVec4(0, 0, 0, 0);
 	}

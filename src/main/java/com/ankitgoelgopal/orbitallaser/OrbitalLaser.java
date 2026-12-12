@@ -52,7 +52,7 @@ public class OrbitalLaser implements ModInitializer {
 			Laser laser = LOADED.getOrDefault(player.getUUID(), Laser.PLASMA);
 			int seed = (int) (level.getGameTime() % 997) + 1;
 			STRIKES.add(new Strike(level, point, block, laser, seed));
-			StrikePayload payload = new StrikePayload(false, point.x, point.y, point.z, seed, laser.ordinal());
+			StrikePayload payload = new StrikePayload(false, point.x, point.y, point.z, seed, laser.ordinal(), block.getX(), block.getY(), block.getZ());
 			level.players().forEach(p -> ServerPlayNetworking.send(p, payload));
 		}
 	}
@@ -81,6 +81,14 @@ public class OrbitalLaser implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		PayloadTypeRegistry.clientboundPlay().register(StrikePayload.TYPE, StrikePayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(LaserPick.TYPE, LaserPick.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(LaserPick.TYPE, (payload, context) -> {
+			Laser[] all = Laser.values();
+			if (payload.laser() >= 0 && payload.laser() < all.length) {
+				load(context.player(), all[payload.laser()]);
+				context.player().sendOverlayMessage(Component.literal("LOADED: " + all[payload.laser()].title()));
+			}
+		});
 
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id("laser_designator"));
 		designator = Registry.register(BuiltInRegistries.ITEM, key,
@@ -103,7 +111,7 @@ public class OrbitalLaser implements ModInitializer {
 				}))
 				.then(Commands.literal("stop").executes(c -> {
 					STRIKES.clear();
-					StrikePayload stop = new StrikePayload(true, 0, 0, 0, 0, 0);
+					StrikePayload stop = StrikePayload.stop();
 					c.getSource().getServer().getPlayerList().getPlayers().forEach(p -> ServerPlayNetworking.send(p, stop));
 					return 1;
 				}))));

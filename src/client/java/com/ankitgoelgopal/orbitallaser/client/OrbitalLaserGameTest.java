@@ -19,7 +19,7 @@ public class OrbitalLaserGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			world.getServer().runCommand("gamemode creative @p");
-			world.getServer().runCommand("time set noon");
+			world.getServer().runCommand("time set 3000");
 			context.waitTicks(40);
 			for (Laser laser : Laser.values()) {
 				world.getServer().runOnServer(server -> {
@@ -40,6 +40,10 @@ public class OrbitalLaserGameTest implements FabricClientGameTest {
 				world.getServer().runCommand("orbital stop");
 				context.waitTicks(40);
 			}
+			context.runOnClient(client -> client.setScreen(new WheelScreen()));
+			context.waitTicks(10);
+			context.takeScreenshot("wheel");
+			context.runOnClient(client -> client.setScreen(null));
 		}
 	}
 }

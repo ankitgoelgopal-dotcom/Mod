@@ -24,6 +24,7 @@ public final class ClientStrike {
 	public static Vec3 target;
 	public static int seed;
 	public static Laser laser = Laser.PLASMA;
+	public static int blockX, blockY, blockZ;
 	private static int ticks;
 	private static int next;
 	private static final List<Cue> CUES = new ArrayList<>();
@@ -49,6 +50,9 @@ public final class ClientStrike {
 		}
 		target = new Vec3(p.x(), p.y(), p.z());
 		seed = p.seed();
+		blockX = p.blockX();
+		blockY = p.blockY();
+		blockZ = p.blockZ();
 		laser = Laser.values()[p.laser()];
 		boolean plasma = laser == Laser.PLASMA, blackhole = laser == Laser.BLACKHOLE;
 		String own = plasma ? "" : laser.key + ".";

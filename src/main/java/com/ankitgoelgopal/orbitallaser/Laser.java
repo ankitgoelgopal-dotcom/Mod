@@ -30,6 +30,30 @@ public enum Laser {
 	/** A particle burst down the shaft: its kind, vertical spread, speed and count (the horizontal spread follows the shaft). */
 	record Part(String type, double dy, double speed, int count) { }
 
+	public String title() {
+		return switch (this) {
+			case PLASMA -> "PLASMA";
+			case GODLY -> "GODLY";
+			case BLACKHOLE -> "BLACK HOLE";
+		};
+	}
+
+	public int rgb() {
+		return switch (this) {
+			case PLASMA -> 0x55D8FF;
+			case GODLY -> 0xFFD55A;
+			case BLACKHOLE -> 0xB070FF;
+		};
+	}
+
+	public String blurb() {
+		return switch (this) {
+			case PLASMA -> "A raging plasma beam and forked lightning. Leaves a crater of glass and obsidian ringed in fire.";
+			case GODLY -> "A pillar of light through parted clouds. Leaves a crater of quartz and gold, with flowers.";
+			case BLACKHOLE -> "A singularity tears open, bores to bedrock and drags the land into spiral arms.";
+		};
+	}
+
 	public final String key;
 	public final int index;
 	public final float length;
