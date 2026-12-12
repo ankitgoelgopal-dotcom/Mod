@@ -12,7 +12,7 @@ jobs:
           set +e; chmod +x gradlew
           sudo apt-get update -qq; sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libopenal1 sox > /dev/null 2>&1
           ./gradlew build --console=plain > /tmp/build.txt 2>&1; echo "BUILD $?" > /tmp/out.txt
-          grep -E "error|warning:|symbol|location:" /tmp/build.txt | head -40 >> /tmp/out.txt
+          grep -E "error|warning:|symbol|location:" /tmp/build.txt | head -40 >> /tmp/out.txt; grep -q "^BUILD 0" /tmp/out.txt || tail -25 /tmp/build.txt >> /tmp/out.txt
           cat > /tmp/cp.gradle <<'G'
           allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
           G
