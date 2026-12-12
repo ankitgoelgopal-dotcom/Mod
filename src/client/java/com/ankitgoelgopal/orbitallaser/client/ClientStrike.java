@@ -13,6 +13,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /** The client's copy of the strike clock: sounds that follow the player, and camera jolts. */
@@ -86,6 +87,12 @@ public final class ClientStrike {
 			vanilla(te + 0.1f, "block.beacon.deactivate", 10, 0.5f);
 		}
 		CUES.sort(Comparator.comparingDouble(Cue::t));
+		for (Cue c : CUES) {
+			if (Minecraft.getInstance().getSoundManager().getSoundEvent(c.sound()) == null) {
+				OrbitalLaser.LOGGER.warn("no sound registered for {}", c.sound());
+			}
+		}
+		OrbitalLaser.LOGGER.info("{} sound cues for {}", CUES.size(), laser);
 
 		// The blast reaches the player at the speed of sound and fades with distance.
 		Minecraft mc = Minecraft.getInstance();
@@ -153,24 +160,51 @@ public final class ClientStrike {
 		}
 	}
 
-	/** {up, sideways} camera offset in blocks, or null when still. Jolts add in quadrature and count squared. */
-	public static float[] shakeOffset() {
+	/** The most the view turns at full strength: pitch, yaw and roll in degrees (glue.rs SHAKE_DEGREES). */
+	private static final float[] SHAKE_DEGREES = {3.2f, 3.6f, 2.4f};
+
+	private static float trauma(float now) {
+		float sum = 0;
+		for (Jolt j : JOLTS) {
+			if (now >= j.t()) {
+				float u = Mth.clamp((now - j.t()) / j.seconds(), 0, 1);
+				float left = Mth.clamp(j.strength(), 0, 1) * (1 - u) * (1 - u);
+				sum += left * left;
+			}
+		}
+		return Math.min((float) Math.sqrt(sum), 1.0f);
+	}
+
+	private static float grad(float i) {
+		float h = (float) Math.sin(i * 127.1f) * 43758.547f;
+		return (h - (float) Math.floor(h)) * 2 - 1;
+	}
+
+	private static float noise(float x) {
+		float i = (float) Math.floor(x), f = x - i;
+		float u = f * f * (3 - 2 * f);
+		float a = grad(i) * f, b = grad(i + 1) * (f - 1);
+		return a + (b - a) * u;
+	}
+
+	/** {pitch, yaw, roll} in degrees to add to the camera, or null when still (glue.rs Shake::turn). */
+	public static float[] shake() {
 		if (target == null) {
 			return null;
 		}
 		float now = time();
-		float sum = 0;
-		for (Jolt j : JOLTS) {
-			float age = now - j.t();
-			if (age >= 0 && age < j.seconds()) {
-				float s = j.strength() * (1 - age / j.seconds());
-				sum += s * s;
-			}
-		}
-		if (sum <= 0) {
+		float amount = trauma(now);
+		amount *= amount;
+		if (amount <= 0) {
 			return null;
 		}
-		float amount = Math.min(sum, 1.0f) * 0.5f;
-		return new float[] {amount * (float) Math.sin(now * 53.0), amount * (float) Math.sin(now * 41.0 + 1.7)};
+		float slow = 1 - 0.35f * amount;
+		float[] turn = new float[3];
+		for (int k = 0; k < 3; k++) {
+			float axis = (noise(now * 2.1f * slow + k * 17.3f) * 0.55f + noise(now * 6.3f * slow + k * 31.7f) * 0.35f
+				+ noise(now * 13.0f + k * 53.1f) * 0.1f) * 1.6f;
+			turn[k] = axis * SHAKE_DEGREES[k] * amount;
+		}
+		return turn;
 	}
 }
