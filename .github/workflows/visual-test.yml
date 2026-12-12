@@ -13,7 +13,7 @@ jobs:
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libopenal1
           chmod +x gradlew
           mkdir -p run && echo eula=true > run/eula.txt
-          JAVA_TOOL_OPTIONS="-Dfabric.client.gametest" timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient --console=plain
+          ALSOFT_DRIVERS=null JAVA_TOOL_OPTIONS="-Dfabric.client.gametest" timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient --console=plain
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: screenshots, path: run/screenshots }
