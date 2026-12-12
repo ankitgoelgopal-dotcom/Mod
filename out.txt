@@ -1,0 +1,22 @@
+BUILD 0
+CLIENT 0
+	- fabric-sound-api-v1 2.0.9+3434d6d95d
+	- orbital-laser 1.0.0
+com.mojang.authlib.exceptions.InvalidCredentialsException: Status: 401
+	at knot//com.mojang.authlib.exceptions.MinecraftClientHttpException.toAuthenticationException(MinecraftClientHttpException.java:70)
+Caused by: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=ErrorResponse[path=/player/attributes, error=null, errorMessage=null, details=null]]
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.buildHttpException(MinecraftClient.java:170)
+com.mojang.renderpearl.api.device.BackendCreationException: Failed to create window for OpenGL context: Couldn't find matching GLX visual
+com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC'
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/Mod/Mod/build/classes/java/client:/home/runner/work/Mod/Mod/build/resources/client:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f983
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/Mod/Mod/build/classes/java/client:/home/runner/work/Mod/Mod/build/resources/client:/home/runner/.gradle/caches/modules-2/files-2.1/net.fab
+[14:49:01] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, vanilla, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-api-v2, fabric-client-gamet
+[14:49:04] [Render thread/INFO] (Minecraft) OpenAL initialized on device No Output
+[14:49:04] [Render thread/INFO] (Minecraft) Sound engine started
+com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC'
+[14:49:13] [Render thread/INFO] (orbital-laser) 23 sound cues for PLASMA
+[14:49:13] [Render thread/INFO] (orbital-laser) sky: sun angle 5.6793275, sky colour ( 4.706E-1  6.549E-1  1.000E+0)
+[14:50:11] [Render thread/INFO] (orbital-laser) 21 sound cues for GODLY
+[14:50:56] [Render thread/INFO] (orbital-laser) 27 sound cues for BLACKHOLE
+EXIT 0 0464efc6734848868a401c475bd0427df2bb7a37
