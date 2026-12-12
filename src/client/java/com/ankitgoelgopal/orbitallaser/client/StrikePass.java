@@ -57,12 +57,20 @@ public final class StrikePass {
 
 	private StrikePass() { }
 
-	public static void render(LevelRenderContext context) {
-		if (!working || ClientStrike.target == null) {
+	/** The camera of the frame being built, taken while the level is collected (END_MAIN is too early to draw). */
+	private static CameraRenderState latest;
+
+	public static void collect(LevelRenderContext context) {
+		latest = context.levelState().cameraRenderState;
+	}
+
+	/** Called once the level has really been drawn, before the HUD (LevelRendererMixin). */
+	public static void render() {
+		if (!working || ClientStrike.target == null || latest == null) {
 			return;
 		}
 		try {
-			draw(context.levelState().cameraRenderState);
+			draw(latest);
 		} catch (RuntimeException | LinkageError e) {
 			working = false;
 			OrbitalLaser.LOGGER.error("The strike's full-screen pass failed; drawing the simple version instead", e);
