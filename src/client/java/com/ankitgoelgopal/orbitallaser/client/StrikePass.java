@@ -103,7 +103,10 @@ public final class StrikePass {
 			pass.setUniform("StrikeFrame", frame);
 			pass.draw(0, 3, 1, 0);
 		}
-		frames++;
+		if (frames++ % 120 == 0) {
+			OrbitalLaser.LOGGER.info("strike pass frame {}: {}x{}, clock {} s, depth reversed {}", frames, w, h, ClientStrike.ticks() / 20.0f,
+				camera.projectionMatrix.transform(new Vector4f(0, 0, -0.05f, 1)));
+		}
 	}
 
 	private static void release() {

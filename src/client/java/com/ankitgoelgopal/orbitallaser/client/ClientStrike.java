@@ -43,6 +43,7 @@ public final class ClientStrike {
 	}
 
 	public static void receive(StrikePayload p) {
+		OrbitalLaser.LOGGER.info("strike payload: stop={} at {}, {}, {}", p.stop(), p.x(), p.y(), p.z());
 		clear(p.stop());
 		if (p.stop()) {
 			return;
