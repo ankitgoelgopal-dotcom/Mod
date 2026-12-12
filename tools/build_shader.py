@@ -39,9 +39,9 @@ for old, new in names.items():
     glsl = glsl.replace(old, new)
 glsl = re.sub(r"uniform Frame_block_0Fragment \{ Frame (\w+); \};", r"uniform StrikeFrame { Frame \1; };", glsl)
 # screenquad.vsh's texCoord starts at the bottom left; the shader's uv at the top left.
-glsl = glsl.replace("layout(location = 0) smooth in vec2 _vs2fs_location0;", "layout(location = 0) in vec2 texCoord;")
+glsl = re.sub(r"(layout\(location = 0\) )?smooth in vec2 _vs2fs_location0;", "layout(location = 0) in vec2 texCoord;", glsl)
 glsl = glsl.replace("StageIn(gl_FragCoord, _vs2fs_location0)", "StageIn(gl_FragCoord, vec2(texCoord.x, 1.0 - texCoord.y))")
-glsl = glsl.replace("layout(location = 0) out vec4 _fs2p_location0;", "layout(location = 0) out vec4 fragColor;").replace("_fs2p_location0", "fragColor")
+glsl = re.sub(r"(layout\(location = 0\) )?out vec4 _fs2p_location0;", "layout(location = 0) out vec4 fragColor;", glsl).replace("_fs2p_location0", "fragColor")
 glsl = glsl.replace("#version 330 core", "#version 330\n#extension GL_ARB_separate_shader_objects : require", 1)
 assert "_vs2fs" not in glsl, "an input was left unrenamed"
 dst = pathlib.Path("src/client/resources/assets/orbital-laser/shaders/core/strike.fsh")
