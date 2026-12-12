@@ -27,7 +27,7 @@ public class OrbitalLaserGameTest implements FabricClientGameTest {
 					ServerLevel level = p.level();
 					int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 70);
 					p.teleportTo(0.5, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 0) + 1, 0.5);
-					server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "orbital " + laser.key);
+					OrbitalLaser.load(p, laser);
 					OrbitalLaser.fire(level, p, new Vec3(0.5, y, 70.5), new BlockPos(0, y - 1, 70));
 				});
 				world.getServer().runCommand("tp @p ~ ~ ~ facing 0 ~ 70");

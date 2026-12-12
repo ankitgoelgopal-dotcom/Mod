@@ -57,9 +57,13 @@ public class OrbitalLaser implements ModInitializer {
 		}
 	}
 
+	public static void load(ServerPlayer player, Laser laser) {
+		LOADED.put(player.getUUID(), laser);
+	}
+
 	private static LiteralArgumentBuilder<CommandSourceStack> loadCommand(Laser laser) {
 		return Commands.literal(laser.key).executes(c -> {
-			LOADED.put(c.getSource().getPlayerOrException().getUUID(), laser);
+			load(c.getSource().getPlayerOrException(), laser);
 			c.getSource().sendSuccess(() -> Component.literal("Loaded: " + laser.name()), false);
 			return 1;
 		});
