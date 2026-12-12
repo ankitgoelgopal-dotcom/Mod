@@ -18,6 +18,14 @@ jobs:
           G
           CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
           J() { echo "=== $1"; javap -p -cp "$CP" "$1" | grep -E "${2:-.}" | sed 's/net\.minecraft\.//g;s/com\.mojang\.//g' | cut -c1-200; }
+          if ! grep -q "^BUILD 0" /tmp/out.txt; then
+            cat > /tmp/cp.gradle <<'G'
+          allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
+          G
+            CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
+            for c in net.minecraft.client.Minecraft net.minecraft.client.gui.Gui; do echo "=== $c" >> /tmp/out.txt; javap -p -cp "$CP" $c | grep -iE "screen" | cut -c1-200 >> /tmp/out.txt; done
+            echo "=== key" >> /tmp/out.txt; javap -p -cp "$CP" com.mojang.blaze3d.platform.InputConstants | grep -E " KEY_R" >> /tmp/out.txt
+          fi
           grep -q "^BUILD 0" /tmp/out.txt || { echo "EXIT 0 $GITHUB_SHA" >> /tmp/out.txt; mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/probe-out; exit 0; }
           mkdir -p run && echo eula=true > run/eula.txt
           printf '[general]\ndrivers=wave\n[wave]\nfile=/tmp/orbital.wav\n' > /tmp/alsoft.conf
