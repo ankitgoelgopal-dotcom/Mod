@@ -23,7 +23,7 @@ public record StrikePayload(boolean stop, double x, double y, double z, int seed
 		b -> new StrikePayload(b.readBoolean(), b.readDouble(), b.readDouble(), b.readDouble(), b.readInt(), b.readInt(),
 			b.readInt(), b.readInt(), b.readInt()));
 
-	public static StrikePayload stop() {
+	public static StrikePayload halt() {
 		return new StrikePayload(true, 0, 0, 0, 0, 0, 0, 0, 0);
 	}
 

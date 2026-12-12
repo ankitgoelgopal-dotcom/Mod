@@ -111,7 +111,7 @@ public class OrbitalLaser implements ModInitializer {
 				}))
 				.then(Commands.literal("stop").executes(c -> {
 					STRIKES.clear();
-					StrikePayload stop = StrikePayload.stop();
+					StrikePayload stop = StrikePayload.halt();
 					c.getSource().getServer().getPlayerList().getPlayers().forEach(p -> ServerPlayNetworking.send(p, stop));
 					return 1;
 				}))));
