@@ -1,0 +1,19 @@
+name: visual-test
+# Starts a real client on a software renderer, fires each ported laser and keeps the screenshots. Run it by hand.
+on: workflow_dispatch
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { java-version: '25', distribution: 'microsoft' }
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libopenal1
+          chmod +x gradlew
+          mkdir -p run && echo eula=true > run/eula.txt
+          JAVA_TOOL_OPTIONS="-Dfabric.client.gametest" timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient --console=plain
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: screenshots, path: run/screenshots }
