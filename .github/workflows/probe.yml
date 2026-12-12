@@ -13,6 +13,12 @@ jobs:
           sudo apt-get update -qq; sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libopenal1 > /dev/null 2>&1
           ./gradlew build --console=plain > /tmp/build.txt 2>&1; echo "BUILD $?" > /tmp/out.txt
           grep -E "error|warning:|symbol|location:" /tmp/build.txt | head -40 >> /tmp/out.txt
+          cat > /tmp/cp.gradle <<'G'
+          allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
+          G
+          CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
+          { echo "=== LevelRenderer"; javap -p -cp "$CP" net.minecraft.client.renderer.LevelRenderer | grep -E "\(" | grep -iE "render|level" | cut -c1-330
+            echo "=== GameRenderer"; javap -p -cp "$CP" net.minecraft.client.renderer.GameRenderer | grep -E "render|Level" | cut -c1-300; } >> /tmp/out.txt
           mkdir -p run && echo eula=true > run/eula.txt
           export LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450
           JAVA_TOOL_OPTIONS="-Dfabric.client.gametest" timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient --console=plain > /tmp/client.txt 2>&1
