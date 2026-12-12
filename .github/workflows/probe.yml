@@ -10,43 +10,32 @@ jobs:
         with: { java-version: '25', distribution: 'microsoft' }
       - run: |
           set +e; chmod +x gradlew
-          sudo apt-get update -qq; sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libopenal1 sox > /dev/null 2>&1
-          ./gradlew build --console=plain > /tmp/build.txt 2>&1; echo "BUILD $?" > /tmp/out.txt
-          grep -E "error|warning:|symbol|location:" /tmp/build.txt | head -40 >> /tmp/out.txt; grep -q "^BUILD 0" /tmp/out.txt || tail -25 /tmp/build.txt >> /tmp/out.txt
+          ./gradlew -q compileClientJava
           cat > /tmp/cp.gradle <<'G'
           allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
           G
           CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
-          J() { echo "=== $1"; javap -p -cp "$CP" "$1" | grep -E "${2:-.}" | sed 's/net\.minecraft\.//g;s/com\.mojang\.//g' | cut -c1-200; }
-          if ! grep -q "^BUILD 0" /tmp/out.txt; then
-            cat > /tmp/cp.gradle <<'G'
-          allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
-          G
-            CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
-            for c in net.minecraft.client.Minecraft net.minecraft.client.gui.Gui; do echo "=== $c" >> /tmp/out.txt; javap -p -cp "$CP" $c | grep -iE "screen" | cut -c1-200 >> /tmp/out.txt; done
-            echo "=== key" >> /tmp/out.txt; javap -p -cp "$CP" com.mojang.blaze3d.platform.InputConstants | grep -E " KEY_R" >> /tmp/out.txt
-          fi
-          grep -q "^BUILD 0" /tmp/out.txt || { echo "EXIT 0 $GITHUB_SHA" >> /tmp/out.txt; mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/probe-out; exit 0; }
-          mkdir -p run && echo eula=true > run/eula.txt
-          printf '[general]\ndrivers=wave\n[wave]\nfile=/tmp/orbital.wav\n' > /tmp/alsoft.conf
-          export ALSOFT_CONF=/tmp/alsoft.conf ALSOFT_DRIVERS=wave LIBGL_ALWAYS_SOFTWARE=1
-          JAVA_TOOL_OPTIONS="-Dfabric.client.gametest" timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient --console=plain > /tmp/client.txt 2>&1
-          echo "CLIENT $?" >> /tmp/out.txt
-          grep -iE "sound|orbital" run/logs/latest.log | grep -iE "warn|error|unable|missing|unknown|empty" | cut -c1-240 | head -30 >> /tmp/out.txt
-          ls -la /tmp/orbital.wav >> /tmp/out.txt 2>&1
-          if [ -f /tmp/orbital.wav ]; then sox /tmp/orbital.wav -r 8000 -c 1 -b 16 /tmp/mono.wav 2>/dev/null; python3 - >> /tmp/out.txt <<'P'
-          import wave,struct,math
-          w=wave.open('/tmp/mono.wav'); n=w.getnframes(); sr=w.getframerate(); d=struct.unpack('<%dh'%n,w.readframes(n))
-          print('SOUND length %.0fs'%(n/sr))
-          step=sr//2
-          line=[]
-          for i in range(0,n-step,step):
-              seg=d[i:i+step]; r=math.sqrt(sum(x*x for x in seg)/step)
-              line.append(int(20*math.log10(r+1)))
-          print('RMS dB per 0.5s:',' '.join(map(str,line)))
-          P
-          fi
+          J() { echo "=== $1"; javap -p -cp "$CP" "$1" | grep -E "${2:-public}" | sed 's/net\.minecraft\.//g;s/com\.mojang\.//g;s/java\.[a-z]*\.//g' | cut -c1-210; }
+          {
+          J net.minecraft.client.Camera 'Rot|rot|roll|Roll|setRotation|position|update|move|public'
+          J net.minecraft.client.multiplayer.ClientLevel 'Sky|Sun|sky|sun|DayTime|TimeOfDay|Fog'
+          J net.minecraft.world.level.Level 'Sky|Sun|DayTime|TimeOfDay|Celestial'
+          J net.minecraft.client.renderer.state.level.CameraRenderState '.'
+          J net.minecraft.client.renderer.state.level.LevelRenderState 'public'
+          J net.minecraft.client.renderer.state.level.SkyRenderState '.'
+          J net.minecraft.client.gui.GuiGraphicsExtractor 'text|Text|fill|String|centered|blur|Blur'
+          J net.minecraft.client.gui.screens.Screen 'extract|render|mouse|key|init|isPauseScreen|onClose|Background'
+          J net.minecraft.client.KeyMapping 'KeyMapping\(|Category'
+          J net.minecraft.client.KeyMapping\$Category 'public'
+          J net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper 'public'
+          J net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking 'send|register'
+          J net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking 'registerGlobal'
+          J net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry 'public'
+          J net.minecraft.client.input.MouseButtonEvent 'public'
+          J net.minecraft.client.Minecraft 'setScreen|Screen'
+          J net.minecraft.client.resources.sounds.SoundInstance 'getSound|resolve'
+          J net.minecraft.client.sounds.SoundManager 'getSoundEvent|play|getEvent'
+          } > /tmp/out.txt 2>&1
           echo "EXIT 0 $GITHUB_SHA" >> /tmp/out.txt
-          mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cp run/screenshots/*.png /tmp/o/ 2>/dev/null; cp run/logs/latest.log /tmp/o/latest.log 2>/dev/null
-          cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
+          mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/probe-out
