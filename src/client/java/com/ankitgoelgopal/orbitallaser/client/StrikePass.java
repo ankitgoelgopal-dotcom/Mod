@@ -109,7 +109,7 @@ public final class StrikePass {
 			pass.setUniform("SceneColor", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 			pass.setUniform("SceneDepth", main.getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 			pass.setUniform("StrikeFrame", frame);
-			pass.draw(0, 3, 1, 0);
+			pass.draw(3, 1, 0, 0);
 		}
 		if (frames++ % 120 == 0) {
 			OrbitalLaser.LOGGER.info("strike pass frame {}: {}x{}, clock {} s, depth reversed {}", frames, w, h, ClientStrike.ticks() / 20.0f,

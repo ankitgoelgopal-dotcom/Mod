@@ -18,6 +18,7 @@ jobs:
           G
           CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
           { echo "=== LevelRenderer"; javap -p -cp "$CP" net.minecraft.client.renderer.LevelRenderer | grep -E "\(" | grep -iE "render|level" | cut -c1-330
+            echo "=== PostPass draw"; javap -c -p -cp "$CP" net.minecraft.client.renderer.PostPass | grep -B8 "RenderPass.draw" | cut -c1-200
             echo "=== GameRenderer"; javap -p -cp "$CP" net.minecraft.client.renderer.GameRenderer | grep -E "render|Level" | cut -c1-300; } >> /tmp/out.txt
           mkdir -p run && echo eula=true > run/eula.txt
           export LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450
