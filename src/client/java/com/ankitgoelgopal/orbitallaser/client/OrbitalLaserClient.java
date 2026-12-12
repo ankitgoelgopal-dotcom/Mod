@@ -20,8 +20,8 @@ public class OrbitalLaserClient implements ClientModInitializer {
 			KeyMapping.Category.register(OrbitalLaser.id("orbital_laser"))));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (wheel.consumeClick()) {
-				if (client.screen == null && client.player != null) {
-					client.setScreen(new WheelScreen());
+				if (client.gui.screen() == null && client.player != null) {
+					client.gui.setScreen(new WheelScreen());
 				}
 			}
 			ClientStrike.tick(client);

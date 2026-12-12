@@ -40,10 +40,10 @@ public class OrbitalLaserGameTest implements FabricClientGameTest {
 				world.getServer().runCommand("orbital stop");
 				context.waitTicks(40);
 			}
-			context.runOnClient(client -> client.setScreen(new WheelScreen()));
+			context.runOnClient(client -> client.gui.setScreen(new WheelScreen()));
 			context.waitTicks(10);
 			context.takeScreenshot("wheel");
-			context.runOnClient(client -> client.setScreen(null));
+			context.runOnClient(client -> client.gui.setScreen(null));
 		}
 	}
 }
