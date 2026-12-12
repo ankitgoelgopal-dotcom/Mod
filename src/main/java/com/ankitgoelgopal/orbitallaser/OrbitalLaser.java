@@ -32,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 
 public class OrbitalLaser implements ModInitializer {
 	public static final String MOD_ID = "orbital-laser";
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(MOD_ID);
 	private static final List<Strike> STRIKES = new ArrayList<>();
 	public static Item designator;
 	/** The laser each player has loaded; plasma until they pick. */

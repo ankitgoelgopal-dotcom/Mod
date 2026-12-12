@@ -16,6 +16,7 @@ public class OrbitalLaserClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(ClientStrike::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientStrike.reset());
 		LevelRenderEvents.COLLECT_SUBMITS.register(StrikeRenderer::render);
+		LevelRenderEvents.END_MAIN.register(StrikePass::render);
 		HudElementRegistry.addFirst(OrbitalLaser.id("strike_light"), ScreenLight::draw);
 	}
 }

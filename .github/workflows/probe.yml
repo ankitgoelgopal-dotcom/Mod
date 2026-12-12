@@ -10,31 +10,15 @@ jobs:
         with: { java-version: '25', distribution: 'microsoft' }
       - run: |
           set +e; chmod +x gradlew
-          ./gradlew -q compileClientJava
-          cat > /tmp/cp.gradle <<'G'
-          allprojects { afterEvaluate { tasks.register('printCp') { doLast { println 'CP=' + sourceSets.client.compileClasspath.asPath } } } }
-          G
-          CP=$(./gradlew -q -I /tmp/cp.gradle --no-configuration-cache printCp | sed -n 's/^CP=//p')
-          J() { echo "=== $1"; javap -cp "$CP" "$1" | grep -E "${2:-public}" | sed 's/net\.minecraft\.//g;s/com\.mojang\.blaze3d\.//g;s/java\.[a-z]*\.//g'; }
-          {
-          R=com.mojang.renderpearl.api
-          J $R.textures.GpuTexture 'public'
-          J $R.textures.GpuTextureView 'public'
-          J $R.GpuFormat 'static final|public'
-          J $R.textures.FilterMode 'static'
-          J $R.textures.AddressMode 'static'
-          J net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents\$EndMain 'public'
-          J net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext 'public'
-          J net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext\$Immutable 'public'
-          J net.minecraft.client.renderer.state.level.LevelRenderState 'public .*(Camera|camera|Time|time)'
-          J net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest 'public'
-          J net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldBuilder 'public'
-          J net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext 'public'
-          J net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext 'public'
-          J net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions 'public'
-          echo "=== gametest in loom"; unzip -p $(echo "$CP" | tr ':' '\n' | grep fabric-client-gametest | head -1) fabric.mod.json | head -40
-          echo "=== uses"; grep -rn "client-gametest\|clientGametest" ~/.gradle/caches/fabric-loom 2>/dev/null | head -3; grep -n "loom\|fabricApi" build.gradle | head
-                    } > /tmp/out.txt 2>&1
+          sudo apt-get update -qq; sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libopenal1 > /dev/null 2>&1
+          ./gradlew build --console=plain > /tmp/build.txt 2>&1; echo "BUILD $?" > /tmp/out.txt
+          grep -E "error|warning:|symbol|location:" /tmp/build.txt | head -40 >> /tmp/out.txt
+          mkdir -p run && echo eula=true > run/eula.txt
+          export LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5 MESA_GLSL_VERSION_OVERRIDE=450
+          JAVA_TOOL_OPTIONS="-Dfabric.client.gametest" timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient --console=plain > /tmp/client.txt 2>&1
+          echo "CLIENT $?" >> /tmp/out.txt
+          grep -E "orbital|strike|Exception|ERROR|FATAL|shader|Shader|pipeline|Test|screenshot" run/logs/latest.log /tmp/client.txt 2>/dev/null | cut -c1-300 | head -80 >> /tmp/out.txt
           echo "EXIT 0 $GITHUB_SHA" >> /tmp/out.txt
-          mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
+          mkdir /tmp/o && cp /tmp/out.txt /tmp/o/ && cp run/screenshots/*.png /tmp/o/ 2>/dev/null; cp run/logs/latest.log /tmp/o/latest.log 2>/dev/null
+          cd /tmp/o && git init -q && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm probe
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/probe-out

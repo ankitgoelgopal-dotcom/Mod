@@ -32,6 +32,11 @@ public final class ClientStrike {
 
 	private ClientStrike() { }
 
+	/** Whole ticks of the strike so far. */
+	public static int ticks() {
+		return ticks;
+	}
+
 	/** Seconds since the strike began, between ticks. */
 	public static float time() {
 		return (ticks + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)) / 20.0f;

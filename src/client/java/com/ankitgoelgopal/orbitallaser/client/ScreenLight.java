@@ -11,7 +11,7 @@ public final class ScreenLight {
 	private ScreenLight() { }
 
 	public static void draw(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-		if (ClientStrike.target == null) {
+		if (ClientStrike.target == null || StrikePass.working) {
 			return;
 		}
 		float time = ClientStrike.time();

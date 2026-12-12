@@ -23,7 +23,7 @@ public final class StrikeRenderer {
 
 	public static void render(LevelRenderContext context) {
 		Vec3 target = ClientStrike.target;
-		if (target == null) {
+		if (target == null || StrikePass.working) {
 			return;
 		}
 		Vec3 rel = target.subtract(context.levelState().cameraRenderState.pos);

@@ -20,6 +20,9 @@
 		],
 		"client": [
 			"com.ankitgoelgopal.orbitallaser.client.OrbitalLaserClient"
+		],
+		"fabric-client-gametest": [
+			"com.ankitgoelgopal.orbitallaser.client.OrbitalLaserGameTest"
 		]
 	},
 	"mixins": [
