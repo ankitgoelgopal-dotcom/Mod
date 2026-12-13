@@ -12,7 +12,12 @@ import net.minecraft.network.chat.FormattedText;
 
 /** The laser wheel (R): click a laser, or press its number, to load it into the designator. */
 public class WheelScreen extends Screen {
-	private static final int BOX_W = 100, BOX_H = 30, RING = 90;
+	private static final int BOX_W = 100, BOX_H = 30;
+
+	/** The ring shrinks to fit a small window. */
+	private int ring() {
+		return Math.max(40, Math.min(90, height / 2 - 45));
+	}
 	private static Laser loaded = Laser.PLASMA;
 
 	public WheelScreen() {
@@ -26,12 +31,12 @@ public class WheelScreen extends Screen {
 
 	private int boxX(int i) {
 		double a = -Math.PI / 2 + i * 2 * Math.PI / Laser.values().length;
-		return (int) (width / 2 + Math.cos(a) * RING) - BOX_W / 2;
+		return (int) (width / 2 + Math.cos(a) * ring()) - BOX_W / 2;
 	}
 
 	private int boxY(int i) {
 		double a = -Math.PI / 2 + i * 2 * Math.PI / Laser.values().length;
-		return (int) (height / 2 - 20 + Math.sin(a) * RING) - BOX_H / 2;
+		return (int) (height / 2 - 20 + Math.sin(a) * ring()) - BOX_H / 2;
 	}
 
 	private int hovered(double mx, double my) {
@@ -65,11 +70,11 @@ public class WheelScreen extends Screen {
 			graphics.centeredText(font, (i + 1) + "  " + all[i].title(), x + BOX_W / 2, y + 11, on ? rgb : 0xFFFFFFFF);
 		}
 		Laser shown = over >= 0 ? all[over] : loaded;
-		int bottom = height / 2 + RING + 30;
+		int bottom = height / 2 - 20 + ring() / 2 + BOX_H / 2 + 6;
 		graphics.centeredText(font, Component.literal(shown.title()), width / 2, bottom, 0xFF000000 | shown.rgb());
 		graphics.textWithWordWrap(font, FormattedText.of(shown.blurb()), width / 2 - 130, bottom + 14, 260, 0xFFCCCCCC);
-		graphics.centeredText(font, "Click a laser to load it, or press its number. Hold right-click on a target with the designator to fire.",
-			width / 2, height - 20, 0xFF888888);
+		graphics.centeredText(font, "Click a laser or press its number to load it",
+			width / 2, height - 12, 0xFF888888);
 	}
 
 	@Override

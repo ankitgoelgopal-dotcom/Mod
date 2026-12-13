@@ -157,11 +157,13 @@ public final class StrikePass {
 		b.putVec4((float) camera.pos.x, (float) camera.pos.y, (float) camera.pos.z, 1);
 		b.putVec4(w, h, 1.0f / w, 1.0f / h);
 		// the sky as the game has it now: the sun where it is drawn (it travels east to west), and the sky's own colour
-		float sunAngle = sky == null ? 0 : sky.sunAngle;
-		float timeOfDay = (float) (((sunAngle / (2 * Math.PI) + 0.25) % 1 + 1) % 1);
+		// (the game keeps the sun's angle in degrees, 0 at noon; the shader wants radians)
+		float sunDegrees = sky == null ? 0 : sky.sunAngle;
+		float sunAngle = (float) Math.toRadians(sunDegrees);
+		float timeOfDay = (float) (((sunDegrees / 360.0 + 0.25) % 1 + 1) % 1);
 		if (!loggedSky) {
 			loggedSky = true;
-			OrbitalLaser.LOGGER.info("sky: sun angle {}, sky colour {}", sunAngle, sky == null ? null : sky.skyColor);
+			OrbitalLaser.LOGGER.info("sky: sun angle {} degrees, sky colour {}", sunDegrees, sky == null ? null : sky.skyColor);
 		}
 		b.putVec4(seconds, frames, timeOfDay, partial);
 		b.putVec4(-Mth.sin(sunAngle), Mth.cos(sunAngle), 0, sunAngle);
