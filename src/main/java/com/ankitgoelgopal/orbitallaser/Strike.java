@@ -373,6 +373,7 @@ public final class Strike {
 				at(t + 1.0f, this::bless);
 			}
 			case BLACKHOLE -> blackholeAftermath(after, bx, by, bz);
+			case METEOR -> { }
 		}
 		impactParticles();
 		if (laser == Laser.BLACKHOLE) {
@@ -670,7 +671,7 @@ public final class Strike {
 			command(tk, f("particle minecraft:white_ash " + at + " 70 20 70 0 150 force", num(ty + 25.0)));
 		}
 		for (float tk : new float[] {0.1f, 0.8f, 2.0f, 4.0f, 7.0f}) {
-			command(tb + tk, "execute positioned " + num(tx) + " " + num(ty) + " " + num(tz) + " run kill @e[type=!minecraft:player,distance..130]".replace("distance..", "distance=.."));
+			command(tb + tk, "execute positioned " + num(tx) + " " + num(ty) + " " + num(tz) + " run kill @e[type=!minecraft:player,distance=..130]");
 		}
 		extinction(stage(main), tb, bx, by, bz);
 	}
