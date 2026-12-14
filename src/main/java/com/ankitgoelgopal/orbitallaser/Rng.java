@@ -21,6 +21,11 @@ public final class Rng {
 		return a + (b - a) * next();
 	}
 
+	/** An integer from a to b, both included. */
+	public int integer(int a, int b) {
+		return a + (int) Math.floor(next() * (b - a + 1));
+	}
+
 	@SafeVarargs
 	public final <T> T pick(T... items) {
 		return items[Math.min((int) (next() * items.length), items.length - 1)];

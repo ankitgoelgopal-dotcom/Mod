@@ -22,7 +22,15 @@ public enum Laser {
 		lining("obsidian", 0.35, "crying_obsidian", 0.25, "black_concrete", 0.2, "sculk", 0.12, "amethyst_block", 0.08),
 		"crying_obsidian", 0.1, "obsidian",
 		new int[][] {{4, 0, 0}, {2, 1, 1}, {1, 2, 3}}, new String[] {"crying_obsidian", "amethyst_block", "obsidian"},
-		new Part("portal", 3, 3, 220), new Part("reverse_portal", 2, 0.2, 60), "crying_obsidian");
+		new Part("portal", 3, 3, 220), new Part("reverse_portal", 2, 0.2, 60), "crying_obsidian"),
+	METEOR("meteor", 3, 38.0f,
+		rows(r(135, "coarse_dirt", 0.1, "grass_block"), r(130, "smooth_basalt", 0.1, "sand"), r(110, "blackstone", 0.12, "coarse_dirt"),
+			r(110, "blackstone", 0.12, "dirt"), r(84, "magma_block", 0.15, "blackstone")),
+		62, 34, 0.08, 11, 8, 0.05,
+		lining("blackstone", 0.35, "magma_block", 0.25, "obsidian", 0.2, "basalt", 0.1, "tuff", 0.1),
+		"magma_block", 0.25, "blackstone",
+		new int[][] {{6, 0, 0}, {5, 1, 4}}, new String[] {"magma_block", "lava"},
+		new Part("lava", 2, 0, 50), new Part("flame", 2, 0.1, 60), "blackstone");
 
 	/** A scorch ring: radius, what it turns into, how rough its edge is, and what it replaces. */
 	record Row(int radius, String block, double rough, String replaces) { }

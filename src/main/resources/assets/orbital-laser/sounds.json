@@ -196,5 +196,149 @@
    }
   ],
   "subtitle": "subtitles.orbital-laser.blackhole.shutdown"
+ },
+ "meteor.lockon": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/lockon",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.lockon"
+ },
+ "meteor.charge": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/charge",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.charge"
+ },
+ "meteor.fire": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/fire",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.fire"
+ },
+ "meteor.storm": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/storm",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.storm"
+ },
+ "meteor.rumble": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/rumble",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.rumble"
+ },
+ "meteor.whoosh1": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/whoosh1",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.whoosh1"
+ },
+ "meteor.whoosh2": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/whoosh2",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.whoosh2"
+ },
+ "meteor.hit1": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/hit1",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.hit1"
+ },
+ "meteor.hit2": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/hit2",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.hit2"
+ },
+ "meteor.hit3": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/hit3",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.hit3"
+ },
+ "meteor.hit_far1": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/hit_far1",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.hit_far1"
+ },
+ "meteor.hit_far2": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/hit_far2",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.hit_far2"
+ },
+ "meteor.hit_far3": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/hit_far3",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.hit_far3"
+ },
+ "meteor.approach": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/approach",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.approach"
+ },
+ "meteor.impact": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/impact",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.impact"
+ },
+ "meteor.shutdown": {
+  "sounds": [
+   {
+    "name": "orbital-laser:meteor/shutdown",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.meteor.shutdown"
  }
 }

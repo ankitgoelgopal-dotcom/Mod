@@ -51,7 +51,7 @@ public class OrbitalLaser implements ModInitializer {
 		if (!busy()) {
 			Laser laser = LOADED.getOrDefault(player.getUUID(), Laser.PLASMA);
 			int seed = (int) (level.getGameTime() % 997) + 1;
-			STRIKES.add(new Strike(level, point, block, laser, seed));
+			STRIKES.add(new Strike(level, point, block, laser, seed, player.position()));
 			StrikePayload payload = new StrikePayload(false, point.x, point.y, point.z, seed, laser.ordinal(), block.getX(), block.getY(), block.getZ());
 			level.players().forEach(p -> ServerPlayNetworking.send(p, payload));
 		}

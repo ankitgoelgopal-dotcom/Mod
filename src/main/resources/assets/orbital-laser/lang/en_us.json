@@ -23,5 +23,21 @@
  "subtitles.orbital-laser.blackhole.accent": "Black hole: accent",
  "subtitles.orbital-laser.blackhole.shutdown": "Black hole: shutdown",
  "key.orbital-laser.wheel": "Laser wheel",
- "key.category.orbital-laser.orbital_laser": "Orbital Laser"
+ "key.category.orbital-laser.orbital_laser": "Orbital Laser",
+ "subtitles.orbital-laser.meteor.lockon": "Meteor storm: lockon",
+ "subtitles.orbital-laser.meteor.charge": "Meteor storm: charge",
+ "subtitles.orbital-laser.meteor.fire": "Meteor storm: fire",
+ "subtitles.orbital-laser.meteor.storm": "Meteor storm: storm",
+ "subtitles.orbital-laser.meteor.rumble": "Meteor storm: rumble",
+ "subtitles.orbital-laser.meteor.whoosh1": "Meteor storm: whoosh1",
+ "subtitles.orbital-laser.meteor.whoosh2": "Meteor storm: whoosh2",
+ "subtitles.orbital-laser.meteor.hit1": "Meteor storm: hit1",
+ "subtitles.orbital-laser.meteor.hit2": "Meteor storm: hit2",
+ "subtitles.orbital-laser.meteor.hit3": "Meteor storm: hit3",
+ "subtitles.orbital-laser.meteor.hit_far1": "Meteor storm: hit_far1",
+ "subtitles.orbital-laser.meteor.hit_far2": "Meteor storm: hit_far2",
+ "subtitles.orbital-laser.meteor.hit_far3": "Meteor storm: hit_far3",
+ "subtitles.orbital-laser.meteor.approach": "Meteor storm: approach",
+ "subtitles.orbital-laser.meteor.impact": "Meteor storm: impact",
+ "subtitles.orbital-laser.meteor.shutdown": "Meteor storm: shutdown"
 }

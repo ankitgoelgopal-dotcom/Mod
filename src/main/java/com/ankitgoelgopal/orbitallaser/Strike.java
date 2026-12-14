@@ -23,6 +23,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -61,10 +62,18 @@ public final class Strike {
 		final BlockState state;
 		final Predicate<BlockState> only;
 		final boolean surface;
+		/** The column whose ground height a surface fill measures from. */
+		final int colX, colZ;
 		int x, y, z, base;
 		boolean started;
 
 		Fill(int x0, int y0, int z0, int x1, int y1, int z1, BlockState state, Predicate<BlockState> only, boolean surface) {
+			this(x0, y0, z0, x1, y1, z1, state, only, surface, x0 + (x1 - x0) / 2, z0 + (z1 - z0) / 2);
+		}
+
+		Fill(int x0, int y0, int z0, int x1, int y1, int z1, BlockState state, Predicate<BlockState> only, boolean surface, int colX, int colZ) {
+			this.colX = colX;
+			this.colZ = colZ;
 			this.x0 = x0;
 			this.y0 = y0;
 			this.z0 = z0;
@@ -86,11 +95,14 @@ public final class Strike {
 	private final Laser laser;
 	/** The number the shader draws its random rocks from; the debris it tears up is planned from the same one. */
 	private final int seed;
+	/** Where the player who fired stood: the storm's sounds are balanced by how far each meteor lands from them. */
+	private final Vec3 me;
 	private long order;
 	private int ticks;
 
-	public Strike(ServerLevel level, Vec3 point, BlockPos hit, Laser laser, int seed) {
+	public Strike(ServerLevel level, Vec3 point, BlockPos hit, Laser laser, int seed, Vec3 me) {
 		this.laser = laser;
+		this.me = me;
 		this.seed = seed;
 		this.level = level;
 		this.point = point;
@@ -103,7 +115,7 @@ public final class Strike {
 	}
 
 	public boolean timelineDone() {
-		return ticks / 20.0f >= LENGTH;
+		return ticks / 20.0f >= laser.length;
 	}
 
 	public boolean finished() {
@@ -137,7 +149,7 @@ public final class Strike {
 	private boolean step(Fill f, int[] budget) {
 		if (!f.started) {
 			f.started = true;
-			f.base = f.surface ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, f.x0 + (f.x1 - f.x0) / 2, f.z0 + (f.z1 - f.z0) / 2) : 0;
+			f.base = f.surface ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, f.colX, f.colZ) : 0;
 			f.x = f.x0;
 			f.y = f.y0;
 			f.z = f.z0;
@@ -270,6 +282,10 @@ public final class Strike {
 	}
 
 	private void plan() {
+		if (laser == Laser.METEOR) {
+			planMeteor();
+			return;
+		}
 		int bx = hit.getX(), by = hit.getY(), bz = hit.getZ();
 		float t = FIRE;
 		Rng main = new Rng((bx * 73_856_093L) ^ (bz * 19_349_663L) ^ by);
@@ -582,6 +598,244 @@ public final class Strike {
 		return rng.pick("oxeye_daisy", "lily_of_the_valley", "azure_bluet", "white_tulip", "dandelion", "oxeye_daisy", "short_grass");
 	}
 
+	// ---- the meteor storm (strike.rs: meteor_plan, meteor_crater, extinction) ----
+
+	private void surfFill(float t, int x, int z, int dx0, int dy0, int dz0, int dx1, int dy1, int dz1, String state, String only) {
+		at(t, () -> fills.add(new Fill(x + dx0, dy0, z + dz0, x + dx1, dy1, z + dz1, block(state), matching(only), true, x, z)));
+	}
+
+	/** A round disc of one-row fills at depths relative to the ground at (x, z). */
+	private void discRows(float t, int x, int z, int rr, int yLo, int yHi, String state, String only) {
+		for (int dz = -rr; dz <= rr; dz++) {
+			int hw = (int) (Math.sqrt(Math.max(rr * rr - dz * dz, 0)) + 0.35);
+			surfFill(t, x, z, -hw, yLo, dz, hw, yHi, dz, state, only);
+		}
+	}
+
+	private void clearAbove(Rng rng, float t, int r, int y0, int sky, double rough) {
+		for (int y = y0; y <= sky; y += 20) {
+			int lo = y, top = Math.min(y + 19, sky);
+			List<int[]> rs = rects(rng, r, rough);
+			at(t, () -> rs.forEach(q -> spare.add(new Fill(q[0], lo, q[1], q[2], top, q[3], block("air"), null, false))));
+		}
+	}
+
+	private void planMeteor() {
+		int bx = hit.getX(), by = hit.getY(), bz = hit.getZ();
+		float t = FIRE, tb = t + Meteors.BIG_T;
+		double tx = round(point.x * 100) / 100.0, ty = round(point.y * 100) / 100.0, tz = round(point.z * 100) / 100.0;
+		Rng main = new Rng((bx * 73_856_093L) ^ (bz * 19_349_663L) ^ by);
+		float seedF = seed;
+		for (int i = 0; i < Meteors.COUNT; i++) {
+			double[] w = Meteors.where(i, seedF);
+			int x = (int) Math.floor(point.x + w[0]), z = (int) Math.floor(point.z + w[1]);
+			int cls = Meteors.size(i, seedF);
+			float tl = t + (float) w[2];
+			double pitch = main.uniform(0.97, 1.03);
+			double dist = Math.sqrt((x - me.x) * (x - me.x) + (z - me.z) * (z - me.z));
+			double min = Math.max(Math.min(Math.max(1.25 - dist / 320.0, 0.3), 1.0) * new double[] {0.6, 0.8, 1.0}[cls], 0.2);
+			String hitName = (dist > 90.0 ? "hit_far" : "hit") + (cls + 1);
+			String whoosh = "whoosh" + main.integer(1, 2);
+			surfCommand(tl - 1.3f, x, z, f("playsound orbital-laser:meteor.%s block @a ~ ~ ~ 4 %.2f %.2f", whoosh, pitch, min * 0.8));
+			double far = Math.sqrt((x - me.x) * (x - me.x) + (ty - me.y) * (ty - me.y) + (z - me.z) * (z - me.z));
+			surfCommand(tl + (float) (far / 343.0), x, z, f("playsound orbital-laser:meteor.%s block @a ~ ~ ~ 4 %.2f %.2f", hitName, pitch, min));
+			switch (cls) {
+				case 0 -> surfCommand(tl, x, z, "particle minecraft:explosion ~ ~1 ~ 1 1 1 0 4 force");
+				case 1 -> {
+					surfCommand(tl, x, z, "particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 force");
+					surfCommand(tl, x, z, "particle minecraft:campfire_signal_smoke ~ ~1 ~ 2 1 2 0.02 20 force");
+				}
+				default -> {
+					surfCommand(tl, x, z, "particle minecraft:explosion_emitter ~ ~2 ~ 3 2 3 0 4 force");
+					surfCommand(tl, x, z, "particle minecraft:lava ~ ~1 ~ 3 1 3 0 60 force");
+					surfCommand(tl, x, z, "particle minecraft:campfire_signal_smoke ~ ~1 ~ 4 1 4 0.03 50 force");
+				}
+			}
+			surfCommand(tl + 0.05f, x, z, "kill @e[type=!minecraft:player,distance=.." + new int[] {4, 8, 14}[cls] + "]");
+			meteorCrater(stage(main), x, z, cls, tl);
+		}
+
+		// the big one hits
+		String at = num(tx) + " %s " + num(tz);
+		command(tb, f("particle minecraft:explosion_emitter " + at + " 14 6 14 0 10 force", num(ty + 4.0)));
+		command(tb + 0.05f, f("particle minecraft:flash " + at + " 0 0 0 0 1 force", num(ty + 20.0)));
+		command(tb + 0.1f, f("particle minecraft:block{block_state:\"minecraft:blackstone\"} " + at + " 20 4 20 3 400 force", num(ty + 2.0)));
+		for (int i = 0; i < 10; i++) {
+			command(tb + 0.5f + i * 0.6f, f("particle minecraft:lava " + at + " 30 6 30 0 40 force", num(ty + 4.0)));
+			command(tb + 0.7f + i * 0.6f, f("particle minecraft:campfire_signal_smoke " + at + " 30 4 30 0.05 40 force", num(ty + 2.0)));
+		}
+		for (int i = 0; i < 26; i++) {
+			float tk = tb + 2.0f + i * 0.6f;
+			command(tk, f("particle minecraft:ash " + at + " 70 20 70 0 300 force", num(ty + 25.0)));
+			command(tk, f("particle minecraft:white_ash " + at + " 70 20 70 0 150 force", num(ty + 25.0)));
+		}
+		for (float tk : new float[] {0.1f, 0.8f, 2.0f, 4.0f, 7.0f}) {
+			command(tb + tk, "execute positioned " + num(tx) + " " + num(ty) + " " + num(tz) + " run kill @e[type=!minecraft:player,distance..130]".replace("distance..", "distance=.."));
+		}
+		extinction(stage(main), tb, bx, by, bz);
+	}
+
+	/** One meteor's crater: a round bowl, fused walls, a meteorite, a lip of rubble, scorch marks, fires and flung rock. */
+	private void meteorCrater(Rng rng, int x, int z, int cls, float tl) {
+		int r = new int[] {3, 6, 11}[cls], d = new int[] {2, 4, 7}[cls];
+		int a = r + 2;
+		for (String tag : new String[] {"#logs", "#leaves"}) {
+			surfFill(tl - 0.05f, x, z, -a, -14, -a, a, 14, a, "air", tag);
+		}
+		discRows(tl, x, z, r + 1, 0, 6, "air", null);
+		for (String tag : new String[] {"#base_stone_overworld", "#dirt", "#sand"}) {
+			discRows(tl, x, z, r + 1, -(d + 2), -1, "blackstone", tag);
+		}
+		for (int i = 0; i < 1 + 3 * cls; i++) {
+			int dx = rng.integer(-r, r), dz = rng.integer(-r, r);
+			surfFill(tl, x, z, dx - 1, -(d + 2), dz - 1, dx + 1, -1, dz + 1, "magma_block", "blackstone");
+		}
+		for (int k = d - 1; k >= 1; k--) {
+			int rk = Math.max(round(r * Math.sqrt(1.0 - k / (d + 0.5))), 1);
+			discRows(tl, x, z, rk, -(k + 1), -(k + 1), "air", null);
+		}
+		String core = new String[] {"magma_block", "raw_iron_block", "ancient_debris"}[cls];
+		surfFill(tl, x, z, 0, -(d + 1), 0, 0, -(d + 1), 0, core, null);
+		if (cls == 2) {
+			surfFill(tl, x, z, -1, -(d + 1), -1, 1, -(d + 1), 1, "magma_block", "blackstone");
+		}
+		discRows(tl, x, z, r, -1, -1, "air", null);
+		String[] lip = {"cobblestone", "blackstone", "coarse_dirt", "gravel", "tuff"};
+		for (int i = 0; i < new int[] {8, 18, 36}[cls]; i++) {
+			double ang = rng.uniform(0.0, 2.0 * Math.PI), rr = r + rng.uniform(0.6, 2.2);
+			int lx = x + round(Math.cos(ang) * rr), lz = z + round(Math.sin(ang) * rr);
+			String blk = rng.pick(lip);
+			surfFill(tl + 0.1f, lx, lz, 0, 0, 0, 0, 0, 0, blk, "keep");
+		}
+		for (int i = 0; i < new int[] {3, 6, 10}[cls]; i++) {
+			double ang = rng.uniform(0.0, 2.0 * Math.PI), rr = r + rng.uniform(1.0, r * 1.4 + 2.0);
+			int sx = x + round(Math.cos(ang) * rr), sz = z + round(Math.sin(ang) * rr);
+			int s = rng.integer(1, 1 + cls);
+			String blk = rng.pick("coarse_dirt", "blackstone", "coarse_dirt");
+			surfFill(tl + 0.1f, sx, sz, -s, -1, -s, s, -1, s, blk, "#dirt");
+		}
+		for (int i = 0; i < 3 + 4 * cls; i++) {
+			double ang = rng.uniform(0.0, 2.0 * Math.PI), rr = r + rng.uniform(1.0, 5.0);
+			int fx = x + round(Math.cos(ang) * rr), fz = z + round(Math.sin(ang) * rr);
+			float dt = (float) rng.uniform(0.1, 0.6);
+			surfFill(tl + dt, fx, fz, 0, 0, 0, 0, 0, 0, "fire", "keep");
+		}
+		for (int i = 0; i < new int[] {1, 4, 10}[cls]; i++) {
+			double ang = rng.uniform(0.0, 2.0 * Math.PI), sp = rng.uniform(0.3, 0.9);
+			double vx = Math.cos(ang) * sp, vy = rng.uniform(0.4, 1.0), vz = Math.sin(ang) * sp;
+			String blk = rng.pick("cobblestone", "blackstone", "dirt", "magma_block");
+			surfCommand(tl + 0.05f, x, z, f("summon minecraft:falling_block ~ ~1 ~ {BlockState:{Name:\"minecraft:%s\"},Time:1,DropItem:0b,Motion:[%.3fd,%.3fd,%.3fd]}", blk, vx, vy, vz));
+		}
+	}
+
+	/** The extinction impact: 100 blocks flattened, 135 charred, a crater 125 across with a rim, a shaft, ejecta and fires. */
+	private void extinction(Rng ext, float tb, int bx, int by, int bz) {
+		int floor = level.dimension() == Level.OVERWORLD ? -59 : level.dimension() == Level.NETHER ? 5 : 1;
+		int sky = level.dimension() == Level.OVERWORLD ? 319 : level.dimension() == Level.NETHER ? 122 : 255;
+		Rng s1 = stage(ext), s2 = stage(ext), s3 = stage(ext), s4 = stage(ext), s5 = stage(ext), s6 = stage(ext), s7 = stage(ext);
+		// 1. the blast, in bands of height
+		for (int band = 0; band < 4; band++) {
+			int y0 = by + 1 + band * 20;
+			if (y0 > sky) {
+				break;
+			}
+			disc(s1, tb + 0.1f + band * 0.1f, 100, y0, Math.min(y0 + 19, sky), "air", 0.1, null);
+		}
+		clearAbove(s1, tb + 0.5f, 100, by + 81, sky, 0.1);
+		// 2. charred land
+		for (Laser.Row row : laser.scorch) {
+			for (int[] q : rects(s2, row.radius(), row.rough())) {
+				float dt = (float) s2.next() * 1.5f;
+				fill(tb + 0.6f + dt, q[0], by - 4, q[1], q[2], by + 1, q[3], row.block(), row.replaces());
+			}
+		}
+		// 3. the crater, blown out in under two seconds, its walls fused as it goes
+		String[] natural = {"#base_stone_overworld", "#dirt", "#sand", "gravel", "coarse_dirt"};
+		for (int d = 0; d < laser.bowlD; d += 3) {
+			int r = Math.max((int) (laser.bowlR * Math.sqrt(1.0 - d / (laser.bowlD + 0.5))), 4);
+			float tl = tb + 0.3f + d * 0.045f;
+			int yLo = by - d - 2, yHi = by - d;
+			List<int[]> rs = rects(s3, r, laser.bowlRough);
+			for (String tag : natural) {
+				for (int[] q : rs) {
+					fill(tl - 0.05f, q[0] - 2, yLo - 1, q[1] - 2, q[2] + 2, yHi, q[3] + 2, laser.lining[0], tag);
+				}
+			}
+			for (int[] q : rs) {
+				fill(tl, q[0], yLo, q[1], q[2], yHi, q[3], "air", null);
+			}
+			mottle(s3, r, yLo, yHi, tl, 24);
+		}
+		disc(s3, tb + 2.2f, laser.bowlR - 6, by - laser.bowlD - 1, by - laser.bowlD + 2, laser.floorBlock, laser.floorRough, laser.floorReplaces);
+		for (int i = 0; i < 14; i++) {
+			double a = s3.uniform(0.0, 2.0 * Math.PI), rr = s3.uniform(16.0, laser.bowlR * 0.6);
+			int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
+			int s = s3.integer(1, 3);
+			surfFill(tb + 2.6f, x, z, -s, -1, -s, s, -1, s, "lava", null);
+		}
+		// 4. the shaft to bedrock, and lava at the bottom
+		int yHi = by - laser.bowlD;
+		for (int i = 0; yHi >= floor; i++, yHi -= 4) {
+			int r = Math.max(round(laser.shaftR - i * 0.3), laser.shaftMin);
+			float ts = tb + 1.0f + i * 0.12f;
+			dig(s4, r, Math.max(yHi - 3, floor), yHi, ts, laser.shaftRough, 1);
+			mottle(s4, r, Math.max(yHi - 3, floor), yHi, ts, 4);
+		}
+		for (int k = 0; k < laser.bottom.length; k++) {
+			int[] b = laser.bottom[k];
+			disc(s4, tb + 4.0f + 0.1f * k, b[0], floor + b[1], floor + b[2], laser.bottomBlock[k], 0.0, null);
+		}
+		// 5. the rim, piled highest nearest the crater
+		String[] rim = {"cobblestone", "blackstone", "tuff", "cobbled_deepslate", "basalt", "magma_block"};
+		for (int i = 0; i < 280; i++) {
+			double a = s5.uniform(0.0, 2.0 * Math.PI);
+			double rr = laser.bowlR + 1.0 + 14.0 * Math.pow(s5.next(), 1.5);
+			int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
+			int h = Math.max(round(6.0 * (1.0 - (rr - laser.bowlR) / 16.0)), 1) + s5.integer(-1, 1);
+			String blk = s5.pick(rim);
+			float tl = tb + 0.8f + (float) s5.uniform(0.0, 1.6);
+			fill(tl, x - 1, by + 1, z - 1, x + 1, by + Math.max(h, 1), z + 1, blk, "keep");
+		}
+		// 6. ejecta thrown out over the land, and rubble raining down
+		String[] ejecta = {"cobblestone", "blackstone", "magma_block", "cobbled_deepslate", "basalt", "obsidian", "tuff", "dirt"};
+		double from = Meteors.from(seed);
+		double dx0 = -Math.cos(from), dz0 = -Math.sin(from), ray0 = seed * 0.3;
+		for (int i = 0; i < 260; i++) {
+			double a = s6.next() < 0.6 ? ray0 + s6.integer(0, 6) * 2.0 * Math.PI / 7.0 + s6.uniform(-0.09, 0.09) : s6.uniform(0.0, 2.0 * Math.PI);
+			double bias = 0.35 * s6.next();
+			double hx = Math.cos(a) * (1.0 - bias) + dx0 * bias, hz = Math.sin(a) * (1.0 - bias) + dz0 * bias;
+			double hl = Math.max(Math.sqrt(hx * hx + hz * hz), 1e-6);
+			hx /= hl;
+			hz /= hl;
+			double rr = s6.uniform(16.0, 40.0);
+			double x = point.x + hx * rr, z = point.z + hz * rr;
+			double elev = 0.15 + 1.2 * Math.pow(s6.next(), 0.7);
+			double speed = (1.6 + 2.8 * Math.pow(s6.next(), 2)) * s6.uniform(0.7, 1.3);
+			double vx = hx * Math.cos(elev) * speed, vy = Math.sin(elev) * speed, vz = hz * Math.cos(elev) * speed;
+			String blk = s6.pick(ejecta);
+			float tl = tb + (float) (0.1 + 1.4 * Math.pow(s6.next(), 2));
+			command(tl, f("summon minecraft:falling_block %.1f %d %.1f {BlockState:{Name:\"minecraft:%s\"},Time:1,DropItem:0b,Motion:[%.3fd,%.3fd,%.3fd]}", x, by + 3, z, blk, vx, vy, vz));
+		}
+		for (int k = 0; k < 320; k++) {
+			boolean onRay = s6.next() < 0.5;
+			double a = onRay ? ray0 + s6.integer(0, 6) * 2.0 * Math.PI / 7.0 + s6.uniform(-0.06, 0.06) : s6.uniform(0.0, 2.0 * Math.PI);
+			double rr = 80.0 + (onRay ? 170.0 : 110.0) * Math.pow(s6.next(), 1.4);
+			int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
+			float tl = tb + 1.5f + (float) (rr / 210.0 * 6.0) + (float) s6.uniform(0.0, 1.5);
+			String blk = s6.pick(ejecta);
+			surfFill(tl, x, z, 0, 0, 0, 0, 0, 0, blk, "keep");
+			if (k % 4 == 0) {
+				surfCommand(tl, x, z, f("particle minecraft:block{block_state:\"minecraft:%s\"} ~ ~0.5 ~ 0.6 0.4 0.6 0.2 16 force", blk));
+			}
+		}
+		// 7. the charred land burning
+		for (int i = 0; i < 170; i++) {
+			double a = s7.uniform(0.0, 2.0 * Math.PI), rr = s7.uniform(laser.bowlR + 4.0, 130.0);
+			float dt = (float) s7.uniform(1.0, 5.0);
+			surfFill(tb + dt, bx + round(Math.cos(a) * rr), bz + round(Math.sin(a) * rr), 0, 0, 0, 0, 0, 0, "fire", "keep");
+		}
+	}
+
 	// ---- the black hole (strike.rs: HOLE_H, BH_END, blackhole_aftermath) ----
 
 	private static final double HOLE_H = 28.0;
@@ -596,8 +850,22 @@ public final class Strike {
 	private void command(float t, String text) {
 		at(t, () -> {
 			CommandSourceStack source = level.getServer().createCommandSourceStack().withLevel(level).withSuppressedOutput();
-			level.getServer().getCommands().performPrefixedCommand(source, text);
+			try {
+				level.getServer().getCommands().getDispatcher().execute(text, source);
+			} catch (CommandSyntaxException e) {
+				OrbitalLaser.LOGGER.warn("a strike command did not run: {} ({})", text, e.getMessage());
+			}
 		});
+	}
+
+	/** The original's surf(): run a command with ~ ~ ~ on the ground at column (x, z). */
+	private void surfCommand(float t, int x, int z, String text) {
+		command(t, "execute positioned " + x + " 0 " + z + " positioned over motion_blocking_no_leaves run " + text);
+	}
+
+	/** A number as Rust prints it: no trailing .0. */
+	private static String num(double v) {
+		return new java.math.BigDecimal(v).setScale(6, java.math.RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString();
 	}
 
 	private static String f(String format, Object... args) {

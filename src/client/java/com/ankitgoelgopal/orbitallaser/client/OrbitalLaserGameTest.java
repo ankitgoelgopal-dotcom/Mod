@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Fires each ported laser in a real client and takes screenshots (run with -Dfabric.client.gametest). */
 public class OrbitalLaserGameTest implements FabricClientGameTest {
+	private static final float[] STORM_SHOTS = {2.0f, 7.0f, 12.0f, 16.0f, 17.6f, 18.5f, 21.0f, 28.0f, 36.0f};
 	private static final float[] SHOTS = {2.0f, 4.3f, 5.5f, 7.5f, 11.0f, 14.3f, 16.0f};
 
 	@Override
@@ -32,9 +33,10 @@ public class OrbitalLaserGameTest implements FabricClientGameTest {
 				});
 				world.getServer().runCommand("tp @p ~ ~ ~ facing 0 ~ 70");
 				float last = 0;
-				for (int i = 0; i < SHOTS.length; i++) {
-					context.waitTicks(Math.round((SHOTS[i] - last) * 20));
-					last = SHOTS[i];
+				float[] shots = laser == Laser.METEOR ? STORM_SHOTS : SHOTS;
+				for (int i = 0; i < shots.length; i++) {
+					context.waitTicks(Math.round((shots[i] - last) * 20));
+					last = shots[i];
 					context.takeScreenshot(laser.key + "-" + i);
 				}
 				world.getServer().runCommand("orbital stop");

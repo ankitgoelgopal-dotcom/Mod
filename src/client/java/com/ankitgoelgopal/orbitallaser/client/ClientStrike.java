@@ -55,6 +55,10 @@ public final class ClientStrike {
 		blockY = p.blockY();
 		blockZ = p.blockZ();
 		laser = Laser.values()[p.laser()];
+		if (laser == Laser.METEOR) {
+			receiveMeteor();
+			return;
+		}
 		boolean plasma = laser == Laser.PLASMA, blackhole = laser == Laser.BLACKHOLE;
 		String own = plasma ? "" : laser.key + ".";
 		float t = Strike.FIRE;
@@ -119,6 +123,52 @@ public final class ClientStrike {
 		}
 	}
 
+	/** meteor_plan's sounds and shakes: the warning, each meteor's hit shaking the ground, the big one, the aftermath. */
+	private static void receiveMeteor() {
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 me = mc.player == null ? target : mc.player.position();
+		float t = Strike.FIRE, tb = t + com.ankitgoelgopal.orbitallaser.Meteors.BIG_T;
+		double ty = Math.round(target.y * 100) / 100.0;
+		float late = (float) (me.distanceTo(new Vec3(Math.round(target.x * 100) / 100.0, ty, Math.round(target.z * 100) / 100.0)) / 343.0);
+		own(0.0f, "meteor.charge", 10, 1);
+		own(3.4f, "meteor.lockon", 8, 1);
+		own(t, "meteor.fire", 10, 1);
+		own(t + 0.3f, "meteor.storm", 8, 1);
+		own(t + 3.0f, "meteor.rumble", 6, 1);
+		own(t + 8.0f, "meteor.rumble", 6, 0.9f);
+		float heard = tb + late;
+		own(tb - 6.5f, "meteor.approach", 10, 1);
+		own(heard, "meteor.impact", 10, 1);
+		float[] ramp = {0.25f, 0.35f, 0.45f};
+		for (int k = 0; k < 3; k++) {
+			JOLTS.add(new Jolt(tb - 3.0f + k, ramp[k], 1.6f));
+		}
+		JOLTS.add(new Jolt(heard, 1.0f, 6.0f));
+		JOLTS.add(new Jolt(heard + 2.5f, 0.55f, 4.0f));
+		JOLTS.add(new Jolt(heard + 6.0f, 0.35f, 4.0f));
+		for (int i = 0; i < 5; i++) {
+			JOLTS.add(new Jolt(t + 1.0f + i * 2.0f, 0.15f, 2.0f));
+		}
+		own(heard + 6.0f, "meteor.rumble", 9, 0.75f);
+		own(heard + 12.0f, "meteor.shutdown", 9, 1);
+		for (int i = 0; i < com.ankitgoelgopal.orbitallaser.Meteors.COUNT; i++) {
+			double[] w = com.ankitgoelgopal.orbitallaser.Meteors.where(i, seed);
+			int x = (int) Math.floor(target.x + w[0]), z = (int) Math.floor(target.z + w[1]);
+			int cls = com.ankitgoelgopal.orbitallaser.Meteors.size(i, seed);
+			double dist = Math.sqrt((x - me.x) * (x - me.x) + (z - me.z) * (z - me.z));
+			float heardAt = t + (float) w[2] + (float) (Math.sqrt(dist * dist + (ty - me.y) * (ty - me.y)) / 343.0);
+			float falloff = (float) Math.min(1.4 / (1.0 + dist / 100.0), 1.0);
+			JOLTS.add(new Jolt(heardAt, new float[] {0.3f, 0.5f, 0.75f}[cls] * falloff, new float[] {0.8f, 1.4f, 2.2f}[cls]));
+		}
+		CUES.sort(Comparator.comparingDouble(Cue::t));
+		for (Cue c : CUES) {
+			if (mc.getSoundManager().getSoundEvent(c.sound()) == null) {
+				OrbitalLaser.LOGGER.warn("no sound registered for {}", c.sound());
+			}
+		}
+		OrbitalLaser.LOGGER.info("{} sound cues for {}", CUES.size(), laser);
+	}
+
 	private static void own(float t, String name, float vol, float pitch) {
 		CUES.add(new Cue(t, OrbitalLaser.id(name), Math.min(vol / 10, 1), pitch));
 	}
@@ -155,7 +205,7 @@ public final class ClientStrike {
 			mc.getSoundManager().play(sound);
 		}
 		ticks++;
-		if (ticks / 20.0f >= Strike.LENGTH) {
+		if (ticks / 20.0f >= laser.length) {
 			clear(false);
 		}
 	}
