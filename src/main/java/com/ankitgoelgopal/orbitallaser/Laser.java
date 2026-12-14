@@ -43,6 +43,7 @@ public enum Laser {
 			case PLASMA -> "PLASMA";
 			case GODLY -> "GODLY";
 			case BLACKHOLE -> "BLACK HOLE";
+			case METEOR -> "METEOR STORM";
 		};
 	}
 
@@ -51,6 +52,7 @@ public enum Laser {
 			case PLASMA -> 0x55D8FF;
 			case GODLY -> 0xFFD55A;
 			case BLACKHOLE -> 0xB070FF;
+			case METEOR -> 0xFF7A3A;
 		};
 	}
 
@@ -59,6 +61,7 @@ public enum Laser {
 			case PLASMA -> "A raging plasma beam and forked lightning. Leaves a crater of glass and obsidian ringed in fire.";
 			case GODLY -> "A pillar of light through parted clouds. Leaves a crater of quartz and gold, with flowers.";
 			case BLACKHOLE -> "A singularity tears open, bores to bedrock and drags the land into spiral arms.";
+			case METEOR -> "A storm of meteors, then one the size of a hill: a crater 125 blocks across.";
 		};
 	}
 
