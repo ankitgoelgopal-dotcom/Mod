@@ -659,7 +659,7 @@ public final class Strike {
 		// the big one hits
 		String at = num(tx) + " %s " + num(tz);
 		command(tb, f("particle minecraft:explosion_emitter " + at + " 14 6 14 0 10 force", num(ty + 4.0)));
-		command(tb + 0.05f, f("particle minecraft:flash " + at + " 0 0 0 0 1 force", num(ty + 20.0)));
+		command(tb + 0.05f, f("particle minecraft:flash{color:-1} " + at + " 0 0 0 0 1 force", num(ty + 20.0)));
 		command(tb + 0.1f, f("particle minecraft:block{block_state:\"minecraft:blackstone\"} " + at + " 20 4 20 3 400 force", num(ty + 2.0)));
 		for (int i = 0; i < 10; i++) {
 			command(tb + 0.5f + i * 0.6f, f("particle minecraft:lava " + at + " 30 6 30 0 40 force", num(ty + 4.0)));
@@ -854,7 +854,11 @@ public final class Strike {
 			try {
 				level.getServer().getCommands().getDispatcher().execute(text, source);
 			} catch (CommandSyntaxException e) {
-				OrbitalLaser.LOGGER.warn("a strike command did not run: {} ({})", text, e.getMessage());
+				// nothing to kill, or ground that is not loaded, is as the original has it; anything else is a mistake
+				String why = String.valueOf(e.getMessage());
+				if (!why.contains("No entity") && !why.contains("not loaded")) {
+					OrbitalLaser.LOGGER.warn("a strike command did not run: {} ({})", text, why);
+				}
 			}
 		});
 	}
@@ -894,7 +898,7 @@ public final class Strike {
 			}
 		}
 		float te = t + BH_END;
-		command(te, f("particle minecraft:flash %s %s %s 0 0 0 0 1 force", x, hy, z));
+		command(te, f("particle minecraft:flash{color:-1} %s %s %s 0 0 0 0 1 force", x, hy, z));
 		particles(te, ParticleTypes.EXPLOSION_EMITTER, x, hy, z, 3, 2, 2, 2, 0);
 		particles(te, ParticleTypes.END_ROD, x, hy, z, 500, 0, 0, 0, 1.4);
 		particles(te + 0.05f, ParticleTypes.REVERSE_PORTAL, x, hy, z, 700, 1, 1, 1, 2.5);
