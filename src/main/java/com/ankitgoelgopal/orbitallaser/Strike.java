@@ -1113,7 +1113,7 @@ public final class Strike {
 			} catch (CommandSyntaxException e) {
 				// nothing to kill, or ground that is not loaded, is as the original has it; anything else is a mistake
 				String why = String.valueOf(e.getMessage());
-				if (!why.contains("No entity") && !why.contains("not loaded")) {
+				if (!why.contains("No entity") && !why.contains("not loaded") && !why.contains("too far away")) {
 					OrbitalLaser.LOGGER.warn("a strike command did not run: {} ({})", text, why);
 				}
 			}
