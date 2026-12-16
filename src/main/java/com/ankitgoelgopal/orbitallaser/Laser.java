@@ -30,7 +30,14 @@ public enum Laser {
 		lining("blackstone", 0.35, "magma_block", 0.25, "obsidian", 0.2, "basalt", 0.1, "tuff", 0.1),
 		"magma_block", 0.25, "blackstone",
 		new int[][] {{6, 0, 0}, {5, 1, 4}}, new String[] {"magma_block", "lava"},
-		new Part("lava", 2, 0, 50), new Part("flame", 2, 0.1, 60), "blackstone");
+		new Part("lava", 2, 0, 50), new Part("flame", 2, 0.1, 60), "blackstone"),
+	MOTHERSHIP("mothership", 4, 34.0f,
+		rows(r(40, "blackstone", 0.12, "grass_block"), r(36, "smooth_basalt", 0.12, "sand"), r(34, "coarse_dirt", 0.12, "dirt")),
+		22, 14, 0.08, 7, 5, 0.04,
+		lining("obsidian", 0.35, "magma_block", 0.22, "tinted_glass", 0.18, "smooth_basalt", 0.15, "cyan_stained_glass", 0.1),
+		"magma_block", 0.25, "obsidian",
+		new int[][] {{4, 0, 0}, {3, 1, 3}}, new String[] {"magma_block", "lava"},
+		new Part("flame", 3, 0.2, 50), new Part("lava", 1, 0, 20), "obsidian");
 
 	/** A scorch ring: radius, what it turns into, how rough its edge is, and what it replaces. */
 	record Row(int radius, String block, double rough, String replaces) { }
@@ -44,6 +51,7 @@ public enum Laser {
 			case GODLY -> "GODLY";
 			case BLACKHOLE -> "BLACK HOLE";
 			case METEOR -> "METEOR STORM";
+			case MOTHERSHIP -> "MOTHERSHIP";
 		};
 	}
 
@@ -53,6 +61,7 @@ public enum Laser {
 			case GODLY -> 0xFFD55A;
 			case BLACKHOLE -> 0xB070FF;
 			case METEOR -> 0xFF7A3A;
+			case MOTHERSHIP -> 0x3FE05A;
 		};
 	}
 
@@ -62,7 +71,13 @@ public enum Laser {
 			case GODLY -> "A pillar of light through parted clouds. Leaves a crater of quartz and gold, with flowers.";
 			case BLACKHOLE -> "A singularity tears open, bores to bedrock and drags the land into spiral arms.";
 			case METEOR -> "A storm of meteors, then one the size of a hill: a crater 125 blocks across.";
+			case MOTHERSHIP -> "A kilometre-long ship drops in over the target and cuts a molten trench with its beam.";
 		};
+	}
+
+	/** How far the designator reaches for this laser (lasers.rs range): the mothership aims across the distant terrain. */
+	public double range() {
+		return this == MOTHERSHIP ? 1000.0 : 200.0;
 	}
 
 	public final String key;

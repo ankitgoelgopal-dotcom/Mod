@@ -340,5 +340,113 @@
    }
   ],
   "subtitle": "subtitles.orbital-laser.meteor.shutdown"
+ },
+ "mothership.arrival": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/arrival",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.arrival"
+ },
+ "mothership.boom": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/boom",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.boom"
+ },
+ "mothership.hum": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/hum",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.hum"
+ },
+ "mothership.charge": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/charge",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.charge"
+ },
+ "mothership.fire": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/fire",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.fire"
+ },
+ "mothership.beam1": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/beam1",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.beam1"
+ },
+ "mothership.beam2": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/beam2",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.beam2"
+ },
+ "mothership.sweep1": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/sweep1",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.sweep1"
+ },
+ "mothership.sweep2": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/sweep2",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.sweep2"
+ },
+ "mothership.rumble": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/rumble",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.rumble"
+ },
+ "mothership.cutoff": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/cutoff",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.cutoff"
+ },
+ "mothership.depart": {
+  "sounds": [
+   {
+    "name": "orbital-laser:mothership/depart",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.mothership.depart"
  }
 }

@@ -39,5 +39,17 @@
  "subtitles.orbital-laser.meteor.hit_far3": "Meteor storm: hit_far3",
  "subtitles.orbital-laser.meteor.approach": "Meteor storm: approach",
  "subtitles.orbital-laser.meteor.impact": "Meteor storm: impact",
- "subtitles.orbital-laser.meteor.shutdown": "Meteor storm: shutdown"
+ "subtitles.orbital-laser.meteor.shutdown": "Meteor storm: shutdown",
+ "subtitles.orbital-laser.mothership.arrival": "Mothership: arrival",
+ "subtitles.orbital-laser.mothership.boom": "Mothership: boom",
+ "subtitles.orbital-laser.mothership.hum": "Mothership: hum",
+ "subtitles.orbital-laser.mothership.charge": "Mothership: charge",
+ "subtitles.orbital-laser.mothership.fire": "Mothership: fire",
+ "subtitles.orbital-laser.mothership.beam1": "Mothership: beam1",
+ "subtitles.orbital-laser.mothership.beam2": "Mothership: beam2",
+ "subtitles.orbital-laser.mothership.sweep1": "Mothership: sweep1",
+ "subtitles.orbital-laser.mothership.sweep2": "Mothership: sweep2",
+ "subtitles.orbital-laser.mothership.rumble": "Mothership: rumble",
+ "subtitles.orbital-laser.mothership.cutoff": "Mothership: cutoff",
+ "subtitles.orbital-laser.mothership.depart": "Mothership: depart"
 }

@@ -38,6 +38,11 @@ public class OrbitalLaser implements ModInitializer {
 	/** The laser each player has loaded; plasma until they pick. */
 	private static final Map<UUID, Laser> LOADED = new HashMap<>();
 
+	/** The laser this player has loaded. */
+	public static Laser loaded(net.minecraft.world.entity.player.Player player) {
+		return LOADED.getOrDefault(player.getUUID(), Laser.PLASMA);
+	}
+
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}

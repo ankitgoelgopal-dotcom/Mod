@@ -59,6 +59,10 @@ public final class ClientStrike {
 			receiveMeteor();
 			return;
 		}
+		if (laser == Laser.MOTHERSHIP) {
+			receiveMothership();
+			return;
+		}
 		boolean plasma = laser == Laser.PLASMA, blackhole = laser == Laser.BLACKHOLE;
 		String own = plasma ? "" : laser.key + ".";
 		float t = Strike.FIRE;
@@ -160,6 +164,63 @@ public final class ClientStrike {
 			float falloff = (float) Math.min(1.4 / (1.0 + dist / 100.0), 1.0);
 			JOLTS.add(new Jolt(heardAt, new float[] {0.3f, 0.5f, 0.75f}[cls] * falloff, new float[] {0.8f, 1.4f, 2.2f}[cls]));
 		}
+		CUES.sort(Comparator.comparingDouble(Cue::t));
+		for (Cue c : CUES) {
+			if (mc.getSoundManager().getSoundEvent(c.sound()) == null) {
+				OrbitalLaser.LOGGER.warn("no sound registered for {}", c.sound());
+			}
+		}
+		OrbitalLaser.LOGGER.info("{} sound cues for {}", CUES.size(), laser);
+	}
+
+	/** How much of a blast's jolt reaches the player d blocks off (strike.rs falloff). */
+	private static float falloff(double d) {
+		return (float) Math.min(1.4 / (1.0 + d / 100.0), 1.0);
+	}
+
+	/** mothership_plan's sounds and shakes: it drops in, charges, fires, its beam sweeps and cuts off, and it leaves. */
+	private static void receiveMothership() {
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 me = mc.player == null ? target : mc.player.position();
+		double tx = Math.round(target.x * 100) / 100.0, ty = Math.round(target.y * 100) / 100.0, tz = Math.round(target.z * 100) / 100.0;
+		float arrive = Strike.MS_ARRIVE, hit = Strike.MS_HIT, cut = Strike.MS_CUT, leave = Strike.MS_LEAVE;
+		float ship = (float) (me.distanceTo(new Vec3(tx, ty + Strike.MS_H, tz)) / 343.0);
+		float t = Strike.FIRE;
+		// it drops in: a deep shove of displaced air the instant it stops; its boom comes down after the light
+		own(arrive - 0.02f, "mothership.arrival", 10, 1);
+		own(arrive + ship, "mothership.boom", 10, 1);
+		JOLTS.add(new Jolt(arrive + 0.2f, 0.35f, 1.0f));
+		JOLTS.add(new Jolt(arrive + ship, 0.85f, 3.5f));
+		own(arrive + ship + 0.3f, "mothership.hum", 8, 1);
+		// it charges, and fires: the blast reaches the player after the flash
+		own(t, "mothership.charge", 10, 1);
+		double toGround = me.distanceTo(new Vec3(tx, ty, tz));
+		float heard = hit + (float) (toGround / 343.0);
+		own(heard, "mothership.fire", 10, 1);
+		float fo = Math.max(falloff(me.distanceTo(target)), 0.5f);
+		JOLTS.add(new Jolt(t + 2.0f, 0.15f, 1.5f));
+		JOLTS.add(new Jolt(t + 3.0f, 0.22f, 1.5f));
+		JOLTS.add(new Jolt(heard, fo, 4.0f));
+		for (float tk = hit + 1.0f; tk < cut; tk += 1.0f) {
+			JOLTS.add(new Jolt(tk + (heard - hit), 0.22f * Math.max(fo, 0.6f), 1.3f));
+		}
+		// the beam's roar, two takes end to end, and the rumble under it
+		own(hit + 0.15f, "mothership.beam1", 10, 1);
+		own(hit + 5.9f, "mothership.beam2", 10, 1);
+		own(heard + 1.2f, "mothership.rumble", 9, 1);
+		own(heard + 7.4f, "mothership.rumble", 8, 1);
+		// where the beam ends up, from the target away from the player
+		float wing = (float) Math.atan2(me.z - target.z, me.x - target.x);
+		double ex = target.x - Math.cos((double) wing) * Strike.msSweep(cut) * Strike.TRENCH_L;
+		double ez = target.z - Math.sin((double) wing) * Strike.msSweep(cut) * Strike.TRENCH_L;
+		float endLate = (float) (me.distanceTo(new Vec3(ex, ty, ez)) / 343.0);
+		own(cut + endLate, "mothership.cutoff", 9, 1);
+		JOLTS.add(new Jolt(cut + endLate, 0.45f, 2.0f));
+		// a still moment, then it is gone, and its boom follows it out
+		own(leave - 0.8f, "mothership.depart", 10, 1);
+		own(leave + ship, "mothership.boom", 8, 1);
+		JOLTS.add(new Jolt(leave, 0.55f, 2.0f));
+		JOLTS.add(new Jolt(leave + ship, 0.6f, 3.0f));
 		CUES.sort(Comparator.comparingDouble(Cue::t));
 		for (Cue c : CUES) {
 			if (mc.getSoundManager().getSoundEvent(c.sound()) == null) {

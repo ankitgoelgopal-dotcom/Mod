@@ -286,6 +286,10 @@ public final class Strike {
 			planMeteor();
 			return;
 		}
+		if (laser == Laser.MOTHERSHIP) {
+			planMothership();
+			return;
+		}
 		int bx = hit.getX(), by = hit.getY(), bz = hit.getZ();
 		float t = FIRE;
 		Rng main = new Rng((bx * 73_856_093L) ^ (bz * 19_349_663L) ^ by);
@@ -373,7 +377,7 @@ public final class Strike {
 				at(t + 1.0f, this::bless);
 			}
 			case BLACKHOLE -> blackholeAftermath(after, bx, by, bz);
-			case METEOR -> { }
+			case METEOR, MOTHERSHIP -> { }
 		}
 		impactParticles();
 		if (laser == Laser.BLACKHOLE) {
@@ -845,6 +849,259 @@ public final class Strike {
 
 	private static double fract(double v) {
 		return v - Math.floor(v);
+	}
+
+
+	// ---- the mothership (strike.rs: mothership_plan, mothership_crater, trench) ----
+
+	/** When the ship stops, its beam lands, sweeps, cuts off and the ship leaves (strike clock); how far the trench runs. */
+	public static final float MS_ARRIVE = 3.0f, MS_HIT = 8.2f, MS_SWEEP0 = 10.0f, MS_SWEEP1 = 19.0f, MS_CUT = 20.0f, MS_LEAVE = 23.0f, MS_END = 32.0f;
+	public static final double MS_H = 420.0, TRENCH_L = 100.0;
+
+	/** How far along the trench the beam is at t, 0 to 1: it eases away from the crater and eases to a stop. */
+	public static double msSweep(float t) {
+		double s = Math.min(Math.max((double) ((t - MS_SWEEP0) / (MS_SWEEP1 - MS_SWEEP0)), 0.0), 1.0);
+		return s * s * (3.0 - 2.0 * s);
+	}
+
+	/** When the beam is u of the way along (msSweep turned round). */
+	static float msWhen(double u) {
+		double s = 0.5 - Math.sin(Math.asin(1.0 - 2.0 * Math.min(Math.max(u, 0.0), 1.0)) / 3.0);
+		return MS_SWEEP0 + (MS_SWEEP1 - MS_SWEEP0) * (float) s;
+	}
+
+	private double soundDelay(double x, double y, double z) {
+		return Math.sqrt((x - me.x) * (x - me.x) + (y - me.y) * (y - me.y) + (z - me.z) * (z - me.z)) / 343.0;
+	}
+
+	private void planMothership() {
+		int bx = hit.getX(), by = hit.getY(), bz = hit.getZ();
+		double tx = round(point.x * 100) / 100.0, ty = round(point.y * 100) / 100.0, tz = round(point.z * 100) / 100.0;
+		Rng p = new Rng((bx * 73_856_093L) ^ (bz * 19_349_663L) ^ by);
+		float wing = (float) Math.atan2(me.z - point.z, me.x - point.x);
+		// the beam sweeps from the target away from the player, whichever way the ship came in
+		double ax = -Math.cos((double) wing), az = -Math.sin((double) wing);
+		double px = point.x, pz = point.z;
+		java.util.function.DoubleUnaryOperator spotX = t -> px + ax * msSweep((float) t) * TRENCH_L;
+		java.util.function.DoubleUnaryOperator spotZ = t -> pz + az * msSweep((float) t) * TRENCH_L;
+		int sky = level.dimension() == Level.OVERWORLD ? 319 : level.dimension() == Level.NETHER ? 122 : 255;
+		int floorY = level.dimension() == Level.OVERWORLD ? -59 : level.dimension() == Level.NETHER ? 5 : 1;
+
+		// the beam searing across the land, heard from where it is
+		for (int k = 0; k < 7; k++) {
+			float tk = MS_SWEEP0 - 0.6f + k * 1.35f;
+			double gx = spotX.applyAsDouble(tk), gz = spotZ.applyAsDouble(tk);
+			double dist = Math.sqrt((gx - me.x) * (gx - me.x) + (gz - me.z) * (gz - me.z));
+			double min = Math.min(Math.max(1.2 - dist / 350.0, 0.5), 0.95);
+			int take = 1 + k % 2;
+			surfCommand(tk + (float) soundDelay(gx, ty, gz), (int) Math.floor(gx), (int) Math.floor(gz),
+				f("playsound orbital-laser:mothership.sweep%d block @a ~ ~ ~ 6 1 %.2f", take, min));
+		}
+
+		// particles in the world
+		String at = num(tx) + " %s " + num(tz);
+		for (int i = 0; i < 8; i++) {
+			float tk = FIRE + 0.3f + i * 0.45f;
+			double s = 10.0 - i;
+			command(tk, f("particle minecraft:white_ash " + at + " %.1f 1 %.1f 0 90 force", num(ty + 1.0), s, s));
+			command(tk, f("particle minecraft:poof " + at + " %.1f 0.3 %.1f 0.04 30 force", num(ty + 0.5), s, s));
+			command(tk, f("particle minecraft:end_rod " + at + " 2 0.5 2 0.08 %d force", num(ty + 1.0), 6 + i * 3));
+		}
+		command(MS_HIT, f("particle minecraft:explosion_emitter " + at + " 2 1 2 0 4 force", num(ty + 1.0)));
+		command(MS_HIT + 0.05f, f("particle minecraft:block{block_state:\"minecraft:obsidian\"} " + at + " 3 1 3 2.0 500 force", num(ty + 1.0)));
+		command(MS_HIT + 0.1f, f("particle minecraft:block{block_state:\"minecraft:stone\"} " + at + " 5 1 5 1.6 400 force", num(ty + 1.0)));
+		float tk = MS_HIT + 0.2f;
+		int k = 0;
+		while (tk < MS_CUT) {
+			// where the beam is cutting: molten rock thrown up, fire, smoke boiling off; anything there dies
+			double gx = spotX.applyAsDouble(tk), gz = spotZ.applyAsDouble(tk);
+			int x = (int) Math.floor(gx), z = (int) Math.floor(gz);
+			surfCommand(tk, x, z, "particle minecraft:lava ~ ~1 ~ 2 1 2 0 14 force");
+			surfCommand(tk, x, z, "particle minecraft:flame ~ ~0.5 ~ 2.5 0.6 2.5 0.12 30 force");
+			if (k % 2 == 0) {
+				surfCommand(tk, x, z, "particle minecraft:explosion ~ ~1 ~ 2 1 2 0 3 force");
+				surfCommand(tk, x, z, "particle minecraft:large_smoke ~ ~2 ~ 2.5 2 2.5 0.06 24 force");
+				command(tk, f("execute positioned %.1f %s %.1f run kill @e[type=!minecraft:player,distance=..16]", gx, num(ty), gz));
+			}
+			tk += 0.25f;
+			k++;
+		}
+		tk = MS_SWEEP0 + 1.0f;
+		while (tk < MS_END) {
+			// steam and smoke off the trench as it cools
+			tk += 0.7f;
+			double u = p.next() * msSweep(tk - 0.8f) * TRENCH_L;
+			int x = (int) Math.floor(px + ax * u), z = (int) Math.floor(pz + az * u);
+			surfCommand(tk, x, z, "particle minecraft:campfire_cosy_smoke ~ ~0.5 ~ 3 0.5 3 0.03 14 force");
+			surfCommand(tk, x, z, "particle minecraft:cloud ~ ~1 ~ 3 1 3 0.04 18 force");
+		}
+		for (float d : new float[] {0.1f, 0.8f, 1.6f, 3.0f}) {
+			command(MS_HIT + d, "execute positioned " + num(tx) + " " + num(ty) + " " + num(tz) + " run kill @e[type=!minecraft:player,distance=.." + KILL_RADIUS + "]");
+		}
+
+		// a far target's trench runs out past what the game keeps loaded round the player: keep it loaded until it is cut
+		double ex = px + ax * TRENCH_L, ez = pz + az * TRENCH_L;
+		int x0 = (int) Math.floor(Math.min(px, ex) - 48.0), x1 = (int) Math.floor(Math.max(px, ex) + 48.0);
+		int z0 = (int) Math.floor(Math.min(pz, ez) - 48.0), z1 = (int) Math.floor(Math.max(pz, ez) + 48.0);
+		command(0.0f, "forceload add " + x0 + " " + z0 + " " + x1 + " " + z1);
+		command(MS_END + 1.0f, "forceload remove " + x0 + " " + z0 + " " + x1 + " " + z1);
+		mothershipCrater(p, by, floorY, sky);
+		// the trench, a stretch at a time, each worked out just before the beam gets there
+		for (double d0 = 0.0; d0 < TRENCH_L; ) {
+			double d1 = Math.min(d0 + 8.0, TRENCH_L), a = d0;
+			Rng stage = stage(p);
+			at(msWhen(a / TRENCH_L) - 0.3f, () -> trench(stage, a, d1, ax, az, sky));
+			d0 = d1;
+		}
+	}
+
+	/** The crater where the beam first comes down: the land above it vaporised, the ground charred, a bowl, and a shaft to bedrock. */
+	private void mothershipCrater(Rng p, int by, int floorY, int sky) {
+		float t = MS_HIT;
+		Rng s1 = stage(p), s2 = stage(p), s3 = stage(p);
+		at(t - 0.1f, () -> {
+			for (int band = 0; band < 2; band++) {
+				int y0 = by + 1 + band * 20;
+				if (y0 > sky) {
+					break;
+				}
+				disc(s1, t + 0.1f + band * 0.1f, 34, y0, Math.min(y0 + 19, sky), "air", 0.12, null);
+			}
+			clearAbove(s1, t + 0.3f, 34, by + 41, sky, 0.12);
+			for (Laser.Row row : laser.scorch) {
+				for (int[] q : rects(s1, row.radius(), row.rough())) {
+					float dt = (float) s1.next() * 1.6f;
+					fill(t + 0.4f + dt, q[0], by - 3, q[1], q[2], by + 1, q[3], row.block(), row.replaces());
+				}
+			}
+		});
+		at(t + 0.1f, () -> {
+			for (int d = 0; d < laser.bowlD; d += 2) {
+				int r = Math.max((int) (laser.bowlR * Math.sqrt(1.0 - d / (laser.bowlD + 0.5))), 3);
+				float tl = t + 0.3f + d * 0.09f;
+				dig(s2, r, by - d - 1, by - d, tl, laser.bowlRough, 2);
+				mottle(s2, r, by - d - 1, by - d, tl, 12);
+				groundSound(tl, "block.stone.break", 8, (float) s2.uniform(0.55, 0.85));
+			}
+			disc(s2, t + 1.8f, laser.bowlR - 4, by - laser.bowlD, by - laser.bowlD + 1, laser.floorBlock, laser.floorRough, laser.floorReplaces);
+		});
+		at(t + 0.4f, () -> {
+			int yHi = by - laser.bowlD;
+			int i = 0;
+			while (yHi >= floorY) {
+				int r = Math.max(round(laser.shaftR - i * 0.25), laser.shaftMin);
+				float ts = t + 0.5f + i * 0.05f;
+				dig(s3, r, Math.max(yHi - 3, floorY), yHi, ts, laser.shaftRough, 1);
+				mottle(s3, r, Math.max(yHi - 3, floorY), yHi, ts, 3);
+				if (i % 3 == 0) {
+					groundSound(ts, yHi < 0 ? "block.deepslate.break" : "block.stone.break", 7, (float) s3.uniform(0.5, 0.8));
+					command(ts, f("particle minecraft:lava %s %d %s 2 1 2 0 12 force", num(hit.getX() + 0.5), yHi, num(hit.getZ() + 0.5)));
+				}
+				yHi -= 4;
+				i++;
+			}
+			for (int j = 0; j < laser.bottom.length; j++) {
+				int[] b = laser.bottom[j];
+				disc(s3, t + 0.6f + i * 0.05f + 0.1f * j, b[0], floorY + b[1], floorY + b[2], laser.bottomBlock[j], 0.0, null);
+			}
+		});
+	}
+
+	private static final String[] TRENCH_NATURAL = {"#base_stone_overworld", "#dirt", "#sand", "gravel", "#terracotta"};
+	/** (half-width, top, bottom) of each step of the cut, from the target's block down; the end shallows out. */
+	private static final int[][] TRENCH_STEPS = {{7, 0, -5}, {5, -6, -11}, {3, -12, -16}};
+
+	/** A fill across one column of the trench, along whichever of x and z it runs along most. */
+	private void trenchFill(float t, boolean alongX, int c, int n0, int n1, int y0, int y1, String state, String only) {
+		int lo = Math.min(n0, n1), hi = Math.max(n0, n1);
+		if (alongX) {
+			fill(t, c, y0, lo, c, y1, hi, state, only);
+		} else {
+			fill(t, lo, y0, c, hi, y1, c, state, only);
+		}
+	}
+
+	/** The stretch d0..d1 blocks along the trench: each column cut the moment the beam reaches it. */
+	private void trench(Rng rng, double d0, double d1, double ax, double az, int sky) {
+		int by = hit.getY();
+		String prim = laser.lining[0];
+		boolean alongX = Math.abs(ax) >= Math.abs(az);
+		double m = alongX ? ax : az, n = alongX ? az : ax;
+		double pm = alongX ? point.x : point.z, pn = alongX ? point.z : point.x;
+		double ma = pm + m * d0, mb = pm + m * d1;
+		int cLo = (int) Math.floor(Math.min(ma, mb) - 0.5) - 1, cHi = (int) Math.ceil(Math.max(ma, mb) - 0.5) + 1;
+		for (int c = cLo; c <= cHi; c++) {
+			double d = (c + 0.5 - pm) / m;
+			if (d < d0 || d >= d1) {
+				continue;
+			}
+			float t = msWhen(d / TRENCH_L);
+			double nc = pn + n * d;
+			java.util.function.DoubleFunction<int[]> span = hw -> {
+				double e = hw / Math.abs(m);
+				return new int[] {(int) Math.ceil(nc - e - 0.5), (int) Math.floor(nc + e - 0.5)};
+			};
+			int steps = d > 95.0 ? 1 : d > 89.0 ? 2 : 3;
+			int deepest = by;
+			for (int s = 0; s < steps; s++) {
+				int[] st = TRENCH_STEPS[s];
+				int[] w = span.apply(st[0]);
+				int y0 = by + st[2], y1 = by + st[1];
+				for (String tag : TRENCH_NATURAL) {
+					trenchFill(t - 0.05f, alongX, c, w[0] - 2, w[0] - 1, y0 - 1, y1, prim, tag);
+					trenchFill(t - 0.05f, alongX, c, w[1] + 1, w[1] + 2, y0 - 1, y1, prim, tag);
+					trenchFill(t - 0.05f, alongX, c, w[0] - 1, w[1] + 1, y0 - 1, y0 - 1, prim, tag);
+				}
+				trenchFill(t, alongX, c, w[0], w[1], y0, y1, "air", null);
+				deepest = y0;
+			}
+			// everything standing over it up to the sky: the beam cuts a slot through a mountain in its way
+			int[] top = span.apply(9.0);
+			trenchFill(t, alongX, c, top[0], top[1], by + 1, sky, "air", null);
+			for (int i = 0; i < 2; i++) {
+				// patches of the other linings over the fused walls
+				int[] st = TRENCH_STEPS[Math.min((int) (rng.next() * steps), steps - 1)];
+				int[] w = span.apply(st[0]);
+				int side = rng.next() < 0.5 ? w[0] - 1 : w[1] + 1;
+				int y = rng.integer(by + st[2] - 1, by + st[1]);
+				float total = 0;
+				for (int j = 1; j < laser.lining.length; j++) {
+					total += laser.share[j];
+				}
+				float left = (float) rng.next() * total;
+				String blk = laser.lining[laser.lining.length - 1];
+				for (int j = 1; j < laser.lining.length; j++) {
+					if (left < laser.share[j]) {
+						blk = laser.lining[j];
+						break;
+					}
+					left -= laser.share[j];
+				}
+				trenchFill(t + 0.05f, alongX, c, side, side, y - 1, y + 1, blk, prim);
+			}
+			int[] lip = span.apply(7.0);
+			for (Laser.Row row : laser.scorch) {
+				// the ground along its lips charred
+				trenchFill(t + 0.3f, alongX, c, lip[0] - 12, lip[0] - 3, by - 3, by + 1, row.block(), row.replaces());
+				trenchFill(t + 0.3f, alongX, c, lip[1] + 3, lip[1] + 12, by - 3, by + 1, row.block(), row.replaces());
+			}
+			if (Math.floorMod(c, 5) == 0) {
+				// molten rock pooling along the floor
+				int mid = (int) Math.floor(nc);
+				trenchFill(t + 0.6f, alongX, c, mid, mid, deepest, deepest, "lava", null);
+			}
+			if (Math.floorMod(c, 3) == 0) {
+				// fires catching along the lips
+				int edge = rng.next() < 0.5 ? lip[0] - rng.integer(2, 6) : lip[1] + rng.integer(2, 6);
+				float dt = (float) rng.uniform(0.2, 1.6);
+				surfCommand(t + dt, alongX ? c : edge, alongX ? edge : c, "setblock ~ ~ ~ minecraft:fire keep");
+			}
+			if (Math.floorMod(c, 4) == 0) {
+				int mid = (int) Math.floor(nc);
+				double pitch = rng.uniform(0.5, 0.8);
+				command(t, f("playsound minecraft:block.stone.break block @a %d %d %d 3 %.2f", alongX ? c : mid, by, alongX ? mid : c, pitch));
+			}
+		}
 	}
 
 	/** Runs a command exactly as the original sends it, with the server's authority. */

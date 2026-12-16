@@ -156,7 +156,7 @@ public final class StrikePass {
 		b.putMat4f(view).putMat4f(virtual).putMat4f(new Matrix4f(view).invert()).putMat4f(new Matrix4f(virtual).invert());
 		b.putVec4((float) camera.pos.x, (float) camera.pos.y, (float) camera.pos.z, 1);
 		b.putVec4(w, h, 1.0f / w, 1.0f / h);
-		// the sky as the game has it now: the sun where it is drawn (it travels east to west), and the sky's own colour
+		// the sky as the game has it now: the sun where it is drawn (post_hooks.rs: the direction is (0, cos, -sin)), and the sky's own colour
 		// (the game keeps the sun's angle in degrees, 0 at noon; the shader wants radians)
 		float sunDegrees = sky == null ? 0 : sky.sunAngle;
 		float sunAngle = (float) Math.toRadians(sunDegrees);
@@ -166,7 +166,7 @@ public final class StrikePass {
 			OrbitalLaser.LOGGER.info("sky: sun angle {} degrees, sky colour {}", sunDegrees, sky == null ? null : sky.skyColor);
 		}
 		b.putVec4(seconds, frames, timeOfDay, partial);
-		b.putVec4(-Mth.sin(sunAngle), Mth.cos(sunAngle), 0, sunAngle);
+		b.putVec4(0, Mth.cos(sunAngle), -Mth.sin(sunAngle), sunAngle);
 		b.putVec4(sky == null ? 0.47f : sky.skyColor.x(), sky == null ? 0.66f : sky.skyColor.y(), sky == null ? 1.0f : sky.skyColor.z(), 1);
 		b.putVec4(reversed ? 1 : 0, 0, 0, 1);
 		b.putVec4(near, far, mc.options.renderDistance().get() * 16.0f, 2.0f * (float) Math.atan(tanHalf));
