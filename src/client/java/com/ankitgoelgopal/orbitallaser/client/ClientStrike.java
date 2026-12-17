@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import com.ankitgoelgopal.orbitallaser.Downfall;
 import com.ankitgoelgopal.orbitallaser.Laser;
 import com.ankitgoelgopal.orbitallaser.OrbitalLaser;
 import com.ankitgoelgopal.orbitallaser.Strike;
@@ -46,6 +47,8 @@ public final class ClientStrike {
 
 	/** The ship's choices for this strike (frame.mod_params[3].x, .y and .w). */
 	public static int approach, arrival, colour;
+	/** How far downrange of the target the Downfall's stern comes to rest (frame.mod_params[3].z). */
+	public static float reach;
 
 	public static void receive(StrikePayload p) {
 		clear(p.stop());
@@ -67,6 +70,10 @@ public final class ClientStrike {
 		}
 		if (laser == Laser.MOTHERSHIP) {
 			receiveMothership();
+			return;
+		}
+		if (laser == Laser.DOWNFALL) {
+			receiveDownfall();
 			return;
 		}
 		boolean plasma = laser == Laser.PLASMA, blackhole = laser == Laser.BLACKHOLE;
@@ -170,6 +177,91 @@ public final class ClientStrike {
 			float falloff = (float) Math.min(1.4 / (1.0 + dist / 100.0), 1.0);
 			JOLTS.add(new Jolt(heardAt, new float[] {0.3f, 0.5f, 0.75f}[cls] * falloff, new float[] {0.8f, 1.4f, 2.2f}[cls]));
 		}
+		CUES.sort(Comparator.comparingDouble(Cue::t));
+		for (Cue c : CUES) {
+			if (mc.getSoundManager().getSoundEvent(c.sound()) == null) {
+				OrbitalLaser.LOGGER.warn("no sound registered for {}", c.sound());
+			}
+		}
+		OrbitalLaser.LOGGER.info("{} sound cues for {}", CUES.size(), laser);
+	}
+
+	/** downfall_plan's sounds and shakes: the ship drops in and charges, diverts its power as a meteor comes, is hit, falls, crashes, and its engine ruptures. */
+	private static void receiveDownfall() {
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 me = mc.player == null ? target : mc.player.position();
+		float wing = (float) Math.atan2(me.z - target.z, me.x - target.x);
+		reach = Downfall.reach(target, me);
+		Downfall.Geo g = new Downfall.Geo(target, blockY, wing, Math.min(approach, 4), reach, seed);
+		java.util.function.ToDoubleFunction<double[]> dist = q -> Math.sqrt((q[0] - me.x) * (q[0] - me.x) + (q[1] - me.y) * (q[1] - me.y) + (q[2] - me.z) * (q[2] - me.z));
+		java.util.function.ToDoubleFunction<double[]> late = q -> dist.applyAsDouble(q) / 343.0;
+		double fby = blockY;
+		// 1. it drops in exactly as the mothership does, and charges
+		float ship = (float) late.applyAsDouble(g.pose(5.0f).world(0.0, 0.0, 0.0));
+		own(Strike.MS_ARRIVE - 0.02f, "mothership.arrival", 10, 1);
+		own(Strike.MS_ARRIVE + ship, "mothership.boom", 10, 1);
+		JOLTS.add(new Jolt(Strike.MS_ARRIVE + 0.2f, 0.35f, 1.0f));
+		JOLTS.add(new Jolt(Strike.MS_ARRIVE + ship, 0.85f, 3.5f));
+		own(Strike.MS_ARRIVE + ship + 0.3f, "downfall.hum", 8, 1);
+		// 2. the charge, cut short: its power slammed over to the roof batteries as the meteor is seen
+		own(Strike.FIRE, "downfall.divert", 10, 1);
+		JOLTS.add(new Jolt(Strike.FIRE + 2.0f, 0.15f, 1.5f));
+		JOLTS.add(new Jolt(Downfall.DF_CUT + 0.05f, 0.3f, 1.4f));
+		// 3. the meteor coming in, the batteries firing on it, and the pieces striking the hull
+		double[] splitAt = g.meteor()[1];
+		own(Downfall.DF_SPLIT - 7.6f, "downfall.approach", 10, 1);
+		float tf = Downfall.DF_FIRE0;
+		while (tf < Downfall.DF_FIRE1) {
+			JOLTS.add(new Jolt(tf + ship, 0.08f, 0.6f));
+			tf += Downfall.DF_PERIOD;
+		}
+		float heard = Downfall.DF_SPLIT + (float) late.applyAsDouble(splitAt);
+		own(heard, "downfall.split", 10, 1);
+		JOLTS.add(new Jolt(heard, 0.45f * Math.max(falloff(dist.applyAsDouble(splitAt)), 0.5f), 3.0f));
+		for (int j = 0; j < Downfall.DF_HITS.length; j++) {
+			double[] h = g.hit(j);
+			double[] q = {h[0], h[1], h[2]};
+			JOLTS.add(new Jolt((float) h[3] + (float) late.applyAsDouble(q), 0.55f * Math.max(falloff(dist.applyAsDouble(q)), 0.55f), 2.2f));
+		}
+		// 4. it falls, and crashes
+		double[] c0 = {g.c0[0], fby, g.c0[1]};
+		float lc = (float) late.applyAsDouble(c0);
+		own(Downfall.DF_FALL0 + lc, "downfall.fall", 10, 1);
+		for (int k = 0; k < 13; k++) {
+			float u = k / 12.0f;
+			JOLTS.add(new Jolt(Downfall.DF_FALL0 + 0.6f + k, 0.1f + 0.32f * u * u, 1.6f));
+		}
+		JOLTS.add(new Jolt(Downfall.DF_FALL0 + lc * 0.5f, 0.55f, 1.4f));
+		JOLTS.add(new Jolt(Downfall.DF_FALL0 + 3.2f + lc * 0.5f, 0.5f, 1.4f));
+		float crash = Downfall.DF_FALL1 + lc;
+		float fo = (float) Math.min(Math.max(1.25 - dist.applyAsDouble(c0) / 2000.0, 0.9), 1.0);
+		own(crash, "downfall.crash", 10, 1);
+		JOLTS.add(new Jolt(crash, fo, 7.0f));
+		JOLTS.add(new Jolt(crash + 0.05f, 0.95f * fo, 1.2f));
+		double[] bow = g.pose(Downfall.DF_FALL1 + (float) Downfall.DF_BOW).world(560.0, 0.0, 0.0);
+		JOLTS.add(new Jolt(Downfall.DF_FALL1 + (float) Downfall.DF_BOW + (float) late.applyAsDouble(bow), 0.9f * fo, 4.5f));
+		JOLTS.add(new Jolt(crash + 4.0f, 0.45f * fo, 4.0f));
+		JOLTS.add(new Jolt(crash + 8.0f, 0.25f * fo, 4.0f));
+		for (int k = 0; k < 5; k++) {
+			JOLTS.add(new Jolt(crash + Downfall.DF_SLIDE + 0.6f + k * 0.9f, (0.32f - 0.04f * k) * fo, 1.4f));
+		}
+		// 5. the engine groaning, rupturing into a black hole, and its collapse
+		double[] hole = {g.ps[0], fby + Downfall.DF_HOLE_H, g.ps[1]};
+		float lh = (float) late.applyAsDouble(hole);
+		float fh = Math.max(falloff(dist.applyAsDouble(hole)), 0.4f);
+		JOLTS.add(new Jolt(34.6f + lh, 0.15f * fh, 2.5f));
+		JOLTS.add(new Jolt(37.8f + lh, 0.22f * fh, 2.5f));
+		own(Downfall.DF_OPEN + lh, "downfall.rupture", 10, 1);
+		JOLTS.add(new Jolt(Downfall.DF_OPEN + lh, 0.75f * fh, 4.0f));
+		own(Downfall.DF_OPEN + 0.4f + lh, "downfall.vortex", 9, 1);
+		own(Downfall.DF_OPEN + 6.0f + lh, "downfall.vortex", 8, 0.9f);
+		for (int k = 1; k < 14; k++) {
+			JOLTS.add(new Jolt(Downfall.DF_OPEN + lh + k, 0.17f * fh, 1.3f));
+		}
+		float te = Downfall.DF_OPEN + Downfall.DF_LIFE + lh;
+		own(te, "downfall.evaporate", 10, 1);
+		JOLTS.add(new Jolt(te, 0.65f * fh, 4.0f));
+		own(te + 3.5f, "downfall.after", 8, 1);
 		CUES.sort(Comparator.comparingDouble(Cue::t));
 		for (Cue c : CUES) {
 			if (mc.getSoundManager().getSoundEvent(c.sound()) == null) {

@@ -97,10 +97,13 @@ public final class Strike {
 	private final int seed;
 	/** Where the player who fired stood: the storm's sounds are balanced by how far each meteor lands from them. */
 	private final Vec3 me;
+	/** The way the ship comes in (ShipOptions.APPROACHES). */
+	private final int approach;
 	private long order;
 	private int ticks;
 
-	public Strike(ServerLevel level, Vec3 point, BlockPos hit, Laser laser, int seed, Vec3 me) {
+	public Strike(ServerLevel level, Vec3 point, BlockPos hit, Laser laser, int seed, Vec3 me, int approach) {
+		this.approach = approach;
 		this.laser = laser;
 		this.me = me;
 		this.seed = seed;
@@ -290,6 +293,10 @@ public final class Strike {
 			planMothership();
 			return;
 		}
+		if (laser == Laser.DOWNFALL) {
+			planDownfall();
+			return;
+		}
 		int bx = hit.getX(), by = hit.getY(), bz = hit.getZ();
 		float t = FIRE;
 		Rng main = new Rng((bx * 73_856_093L) ^ (bz * 19_349_663L) ^ by);
@@ -377,7 +384,7 @@ public final class Strike {
 				at(t + 1.0f, this::bless);
 			}
 			case BLACKHOLE -> blackholeAftermath(after, bx, by, bz);
-			case METEOR, MOTHERSHIP -> { }
+			case METEOR, MOTHERSHIP, DOWNFALL -> { }
 		}
 		impactParticles();
 		if (laser == Laser.BLACKHOLE) {
@@ -952,6 +959,89 @@ public final class Strike {
 			Rng stage = stage(p);
 			at(msWhen(a / TRENCH_L) - 0.3f, () -> trench(stage, a, d1, ax, az, sky));
 			d0 = d1;
+		}
+	}
+
+	// ---- the downfall (strike.rs: downfall_plan) ----
+
+	private void here(float t, String name, double[] q, int vol, double min) {
+		command(t, f("playsound orbital-laser:downfall.%s block @a %.1f %.1f %.1f %d 1 %.2f", name, q[0], q[1], q[2], vol, min));
+	}
+
+	private void planDownfall() {
+		int by = hit.getY();
+		int mode = Math.min(approach, 4);
+		float wing = (float) Math.atan2(me.z - point.z, me.x - point.x);
+		Downfall.Geo g = new Downfall.Geo(point, by, wing, mode, Downfall.reach(point, me), seed);
+		double fby = by;
+		double tx = point.x, ty = point.y, tz = point.z;
+		// the ship's pieces of the plan that the server plays: the battery fire and the hits heard from where they are, the world's particles, and what dies
+		float tf = Downfall.DF_FIRE0;
+		int n = 0;
+		while (tf < Downfall.DF_FIRE1) {
+			for (double side : new double[] {-1.0, 1.0}) {
+				double[] q = g.pose(tf).world(-75.0 + 60.0 * side, 160.0, side * (Downfall.msHalfW(-75.0) - 3.0));
+				here(tf + (float) soundDelay(q[0], q[1], q[2]), "battery" + (1 + (n + (side > 0.0 ? 1 : 0)) % 2), q, 8, 0.55);
+			}
+			tf += Downfall.DF_PERIOD;
+			n++;
+		}
+		for (int j = 0; j < Downfall.DF_HITS.length; j++) {
+			double[] h = g.hit(j);
+			here(h[3] + (float) soundDelay(h[0], h[1], h[2]), "hit" + (1 + j % 3), new double[] {h[0], h[1], h[2]}, 10, 0.75);
+		}
+		double[] c0 = {g.c0[0], fby, g.c0[1]};
+		double[] hole = {g.ps[0], fby + Downfall.DF_HOLE_H, g.ps[1]};
+		double lh = soundDelay(hole[0], hole[1], hole[2]);
+		here(34.2f + (float) lh, "groan1", hole, 8, 0.8);
+		here(37.3f + (float) lh, "groan2", hole, 8, 0.85);
+		for (int i = 0; i < 6; i++) {
+			command(FIRE + 0.3f + i * 0.45f, f("particle minecraft:white_ash %.1f %.1f %.1f 9 1 9 0 70 force", tx, ty + 1.0, tz));
+		}
+		for (int j = 0; j < Downfall.DF_HITS.length; j++) {
+			double[] h = g.hit(j);
+			command(h[3], f("particle minecraft:explosion_emitter %.1f %.1f %.1f 6 4 6 0 3 force", h[0], h[1] + 4.0, h[2]));
+		}
+		for (int i = 0; i < Downfall.DF_CHUNKS; i++) {
+			double[] land = g.chunkLand(i);
+			if (land != null) {
+				int x = (int) Math.floor(land[0]), z = (int) Math.floor(land[1]);
+				float tl = (float) land[2];
+				surfCommand(tl, x, z, "particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 force");
+				surfCommand(tl, x, z, "particle minecraft:campfire_signal_smoke ~ ~1 ~ 3 1 3 0.03 30 force");
+				surfCommand(tl + 0.05f, x, z, "kill @e[type=!minecraft:player,distance=..12]");
+				double d = Math.sqrt((x - me.x) * (x - me.x) + (z - me.z) * (z - me.z));
+				double min = Math.max(Math.min(Math.max(1.25 - d / 320.0, 0.3), 1.0) * 0.8, 0.2);
+				surfCommand(tl + (float) (d / 343.0), x, z, f("playsound orbital-laser:meteor.%s block @a ~ ~ ~ 4 1 %.2f", d > 90.0 ? "hit_far2" : "hit2", min));
+			}
+		}
+		Downfall.Pose rest = g.pose(Downfall.DF_FALL1 + Downfall.DF_SLIDE);
+		for (int k = 0; k < 8; k++) {
+			double[] q = rest.world(-480.0 + 140.0 * k, 60.0, 0.0);
+			float tk = Downfall.DF_FALL1 + Downfall.DF_SLIDE * 0.3f * (float) (1.0 + k / 7.0);
+			command(tk, f("particle minecraft:explosion_emitter %.1f %.1f %.1f 30 6 30 0 6 force", q[0], fby + 4.0, q[2]));
+			for (int i = 0; i < 6; i++) {
+				command(tk + 1.0f + i * 1.2f, f("particle minecraft:campfire_signal_smoke %.1f %.1f %.1f 40 4 40 0.04 40 force", q[0], fby + 6.0, q[2]));
+			}
+		}
+		for (int i = 0; i < 20; i++) {
+			float tk = Downfall.DF_OPEN + 0.3f + i * 0.5f;
+			command(tk, f("particle minecraft:portal %.1f %.1f %.1f 0 0 0 18 220 force", hole[0], hole[1], hole[2]));
+			command(tk, f("particle minecraft:squid_ink %.1f %.1f %.1f 30 1 30 0.06 60 force", hole[0], fby + 1.5, hole[2]));
+		}
+		float tc = Downfall.DF_OPEN + Downfall.DF_LIFE;
+		command(tc, f("particle minecraft:flash{color:-1} %.1f %.1f %.1f 0 0 0 0 1 force", hole[0], hole[1], hole[2]));
+		command(tc, f("particle minecraft:explosion_emitter %.1f %.1f %.1f 4 4 4 0 4 force", hole[0], hole[1], hole[2]));
+		command(tc + 0.05f, f("particle minecraft:reverse_portal %.1f %.1f %.1f 2 2 2 3 800 force", hole[0], hole[1], hole[2]));
+		// what dies: everything under it, and round where it comes down
+		command(Downfall.DF_FALL1 + 0.1f, f("execute positioned %.1f %d %.1f run kill @e[type=!minecraft:player,distance=..130]", c0[0], by, c0[2]));
+		for (int k = 0; k < 8; k++) {
+			double[] q = rest.world(-480.0 + 140.0 * k, 0.0, 0.0);
+			float tk = Downfall.DF_FALL1 + Downfall.DF_SLIDE * (0.5f + 0.07f * k);
+			command(tk, f("execute positioned %.1f %d %.1f run kill @e[type=!minecraft:player,distance=..270]", q[0], by, q[2]));
+		}
+		for (float tk : new float[] {0.2f, 2.0f, 5.0f, 8.0f, 11.2f}) {
+			command(Downfall.DF_OPEN + tk, f("execute positioned %.1f %d %.1f run kill @e[type=!minecraft:player,distance=..140]", hole[0], by, hole[2]));
 		}
 	}
 

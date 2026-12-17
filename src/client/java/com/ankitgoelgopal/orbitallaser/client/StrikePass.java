@@ -37,18 +37,28 @@ import org.lwjgl.system.MemoryStack;
  */
 public final class StrikePass {
 	private static final int FRAME_BYTES = 4 * 64 + 12 * 16;
-	private static final RenderPipeline PIPELINE = RenderPipeline.builder()
-		.withLocation("pipeline/orbital_laser_strike")
-		.withVertexShader("core/screenquad")
-		.withFragmentShader(OrbitalLaser.id("core/strike"))
-		.withBindGroupLayout(BindGroupLayout.builder()
-			.withUniform("SceneColor", UniformType.COMBINED_IMAGE_SAMPLER)
-			.withUniform("SceneDepth", UniformType.COMBINED_IMAGE_SAMPLER)
-			.withUniform("StrikeFrame", UniformType.UNIFORM_BUFFER)
-			.build())
-		.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-		.withColorTargetState(ColorTargetState.DEFAULT)
-		.build();
+	private static RenderPipeline pipeline(String shader) {
+		return RenderPipeline.builder()
+			.withLocation("pipeline/orbital_laser_" + shader)
+			.withVertexShader("core/screenquad")
+			.withFragmentShader(OrbitalLaser.id("core/" + shader))
+			.withBindGroupLayout(BindGroupLayout.builder()
+				.withUniform("SceneColor", UniformType.COMBINED_IMAGE_SAMPLER)
+				.withUniform("SceneDepth", UniformType.COMBINED_IMAGE_SAMPLER)
+				.withUniform("StrikeFrame", UniformType.UNIFORM_BUFFER)
+				.build())
+			.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+			.withColorTargetState(ColorTargetState.DEFAULT)
+			.build();
+	}
+
+	/** The first five lasers share strike.wgsl's pass; the Downfall has its own (downfall.wgsl). */
+	private static final RenderPipeline PIPELINE = pipeline("strike");
+	private static final RenderPipeline DOWNFALL = pipeline("downfall");
+
+	private static RenderPipeline pipelineFor(Laser laser) {
+		return laser == Laser.DOWNFALL ? DOWNFALL : PIPELINE;
+	}
 
 	/** False once the pass has failed, so the simple shapes in StrikeRenderer take over. */
 	public static boolean working = true;
@@ -110,7 +120,7 @@ public final class StrikePass {
 		}
 
 		try (RenderPass pass = encoder.createRenderPass(() -> "orbital laser strike", main.getColorTextureView(), Optional.empty())) {
-			pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+			pass.setPipeline(RenderSystem.getCompiledPipeline(pipelineFor(ClientStrike.laser)));
 			pass.setUniform("SceneColor", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 			pass.setUniform("SceneDepth", main.getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 			pass.setUniform("StrikeFrame", frame);
@@ -173,7 +183,7 @@ public final class StrikePass {
 		b.putVec4((float) t.x, (float) t.y, (float) t.z, ClientStrike.ticks() / 20.0f);
 		b.putVec4(ClientStrike.blockX + 0.5f, ClientStrike.blockZ + 0.5f, wing, ClientStrike.laser.index);
 		b.putVec4(ClientStrike.seed, 1.0f, 0, ClientStrike.blockY);
-		b.putVec4(ClientStrike.approach, ClientStrike.arrival, 0, ClientStrike.colour);
+		b.putVec4(ClientStrike.approach, ClientStrike.arrival, ClientStrike.reach, ClientStrike.colour);
 		b.putVec4(0, 0, 0, 0);
 	}
 }

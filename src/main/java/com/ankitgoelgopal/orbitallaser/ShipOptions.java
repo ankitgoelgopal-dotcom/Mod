@@ -33,6 +33,10 @@ public final class ShipOptions {
 	/** Each laser's colour; a laser's colour is its own until one is picked. */
 	public final int[] colours = new int[Laser.values().length];
 
+	public ShipOptions() {
+		colours[Laser.DOWNFALL.ordinal()] = 1;
+	}
+
 	public static Choice[] of(int kind) {
 		return kind == APPROACH ? APPROACHES : kind == ARRIVAL ? ARRIVALS : COLOURS;
 	}

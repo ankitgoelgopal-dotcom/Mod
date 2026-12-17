@@ -16,7 +16,7 @@ public final class Meteors {
 		return (w >>> 22) ^ w;
 	}
 
-	private static double mh(int i, int seed, int k) {
+	public static double mh(int i, int seed, int k) {
 		return Integer.toUnsignedLong(pcg(i ^ pcg(seed ^ pcg(k)))) / 4_294_967_296.0;
 	}
 

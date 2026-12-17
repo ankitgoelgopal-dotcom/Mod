@@ -37,7 +37,14 @@ public enum Laser {
 		lining("obsidian", 0.35, "magma_block", 0.22, "tinted_glass", 0.18, "smooth_basalt", 0.15, "cyan_stained_glass", 0.1),
 		"magma_block", 0.25, "obsidian",
 		new int[][] {{4, 0, 0}, {3, 1, 3}}, new String[] {"magma_block", "lava"},
-		new Part("flame", 3, 0.2, 50), new Part("lava", 1, 0, 20), "obsidian");
+		new Part("flame", 3, 0.2, 50), new Part("lava", 1, 0, 20), "obsidian"),
+	DOWNFALL("downfall", 5, 64.0f,
+		rows(r(60, "sculk", 0.12, "grass_block"), r(56, "tuff", 0.12, "sand"), r(52, "deepslate", 0.12, "dirt")),
+		30, 18, 0.06, 8, 7, 0.03,
+		lining("blackstone", 0.3, "basalt", 0.2, "obsidian", 0.15, "tuff", 0.2, "magma_block", 0.05, "cobbled_deepslate", 0.1),
+		"crying_obsidian", 0.1, "obsidian",
+		new int[][] {{4, 0, 0}, {2, 1, 2}}, new String[] {"crying_obsidian", "obsidian"},
+		new Part("portal", 3, 3, 120), new Part("reverse_portal", 2, 0.2, 40), "blackstone");
 
 	/** A scorch ring: radius, what it turns into, how rough its edge is, and what it replaces. */
 	record Row(int radius, String block, double rough, String replaces) { }
@@ -52,6 +59,7 @@ public enum Laser {
 			case BLACKHOLE -> "BLACK HOLE";
 			case METEOR -> "METEOR STORM";
 			case MOTHERSHIP -> "MOTHERSHIP";
+			case DOWNFALL -> "DOWNFALL";
 		};
 	}
 
@@ -62,6 +70,7 @@ public enum Laser {
 			case BLACKHOLE -> 0xB070FF;
 			case METEOR -> 0xFF7A3A;
 			case MOTHERSHIP -> 0x3FE05A;
+			case DOWNFALL -> 0xE8424F;
 		};
 	}
 
@@ -72,12 +81,13 @@ public enum Laser {
 			case BLACKHOLE -> "A singularity tears open, bores to bedrock and drags the land into spiral arms.";
 			case METEOR -> "A storm of meteors, then one the size of a hill: a crater 125 blocks across.";
 			case MOTHERSHIP -> "A kilometre-long ship drops in over the target and cuts a molten trench with its beam.";
+			case DOWNFALL -> "A meteor brings the mothership down into the land, and a black hole swallows the wreck.";
 		};
 	}
 
 	/** How far the designator reaches for this laser (lasers.rs range): the mothership aims across the distant terrain. */
 	public double range() {
-		return this == MOTHERSHIP ? 1000.0 : 200.0;
+		return this == MOTHERSHIP || this == DOWNFALL ? 1000.0 : 200.0;
 	}
 
 	/** The wheel's classes, in the order the arrows turn through them (catalog.rs CLASSES). */
@@ -87,7 +97,7 @@ public enum Laser {
 	public int wheelClass() {
 		return switch (this) {
 			case PLASMA, GODLY, BLACKHOLE -> 0;
-			case METEOR, MOTHERSHIP -> 1;
+			case METEOR, MOTHERSHIP, DOWNFALL -> 1;
 		};
 	}
 
@@ -99,12 +109,13 @@ public enum Laser {
 			case BLACKHOLE -> "68 wide, to bedrock";
 			case METEOR -> "124 wide, to bedrock";
 			case MOTHERSHIP -> "44 wide, a trench 100 long";
+			case DOWNFALL -> "a wreck 1,120 long";
 		};
 	}
 
 	/** The ship lasers take the approach, arrival and colour choices (lasers.rs is_ship): the Mothership so far. */
 	public boolean isShip() {
-		return this == MOTHERSHIP;
+		return this == MOTHERSHIP || this == DOWNFALL;
 	}
 
 	public final String key;
