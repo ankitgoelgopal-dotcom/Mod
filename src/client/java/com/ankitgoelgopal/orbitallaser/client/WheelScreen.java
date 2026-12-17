@@ -120,7 +120,7 @@ public class WheelScreen extends Screen {
 	}
 
 	private int optionsTop(int n) {
-		return plateY(n) + 12 + 30 + 22;
+		return plateY(n) + 12 + 30 + 32;
 	}
 
 	private void pick(Laser laser) {
