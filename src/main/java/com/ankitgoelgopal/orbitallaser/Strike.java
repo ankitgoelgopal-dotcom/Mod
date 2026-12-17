@@ -988,7 +988,7 @@ public final class Strike {
 		}
 		for (int j = 0; j < Downfall.DF_HITS.length; j++) {
 			double[] h = g.hit(j);
-			here(h[3] + (float) soundDelay(h[0], h[1], h[2]), "hit" + (1 + j % 3), new double[] {h[0], h[1], h[2]}, 10, 0.75);
+			here((float) h[3] + (float) soundDelay(h[0], h[1], h[2]), "hit" + (1 + j % 3), new double[] {h[0], h[1], h[2]}, 10, 0.75);
 		}
 		double[] c0 = {g.c0[0], fby, g.c0[1]};
 		double[] hole = {g.ps[0], fby + Downfall.DF_HOLE_H, g.ps[1]};
@@ -1000,7 +1000,7 @@ public final class Strike {
 		}
 		for (int j = 0; j < Downfall.DF_HITS.length; j++) {
 			double[] h = g.hit(j);
-			command(h[3], f("particle minecraft:explosion_emitter %.1f %.1f %.1f 6 4 6 0 3 force", h[0], h[1] + 4.0, h[2]));
+			command((float) h[3], f("particle minecraft:explosion_emitter %.1f %.1f %.1f 6 4 6 0 3 force", h[0], h[1] + 4.0, h[2]));
 		}
 		for (int i = 0; i < Downfall.DF_CHUNKS; i++) {
 			double[] land = g.chunkLand(i);
