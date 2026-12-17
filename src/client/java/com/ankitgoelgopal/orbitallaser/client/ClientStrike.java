@@ -44,6 +44,9 @@ public final class ClientStrike {
 		return (ticks + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)) / 20.0f;
 	}
 
+	/** The ship's choices for this strike (frame.mod_params[3].x, .y and .w). */
+	public static int approach, arrival, colour;
+
 	public static void receive(StrikePayload p) {
 		clear(p.stop());
 		if (p.stop()) {
@@ -55,6 +58,9 @@ public final class ClientStrike {
 		blockY = p.blockY();
 		blockZ = p.blockZ();
 		laser = Laser.values()[p.laser()];
+		approach = p.approach();
+		arrival = p.arrival();
+		colour = p.colour();
 		if (laser == Laser.METEOR) {
 			receiveMeteor();
 			return;

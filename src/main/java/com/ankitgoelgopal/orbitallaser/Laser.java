@@ -80,6 +80,33 @@ public enum Laser {
 		return this == MOTHERSHIP ? 1000.0 : 200.0;
 	}
 
+	/** The wheel's classes, in the order the arrows turn through them (catalog.rs CLASSES). */
+	public static final String[] CLASSES = {"BEAMS", "ORBIT", "BOMBS", "STORMS", "EARTH"};
+
+	/** The class the wheel puts this laser in (catalog.rs entry). */
+	public int wheelClass() {
+		return switch (this) {
+			case PLASMA, GODLY, BLACKHOLE -> 0;
+			case METEOR, MOTHERSHIP -> 1;
+		};
+	}
+
+	/** What the strike leaves, as the wheel's plate says it. */
+	public String crater() {
+		return switch (this) {
+			case PLASMA -> "64 wide, to bedrock";
+			case GODLY -> "56 wide, to bedrock";
+			case BLACKHOLE -> "68 wide, to bedrock";
+			case METEOR -> "124 wide, to bedrock";
+			case MOTHERSHIP -> "44 wide, a trench 100 long";
+		};
+	}
+
+	/** The ship lasers take the approach, arrival and colour choices (lasers.rs is_ship): the Mothership so far. */
+	public boolean isShip() {
+		return this == MOTHERSHIP;
+	}
+
 	public final String key;
 	public final int index;
 	public final float length;

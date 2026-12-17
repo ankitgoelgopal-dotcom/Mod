@@ -38,6 +38,13 @@ public class OrbitalLaser implements ModInitializer {
 	/** The laser each player has loaded; plasma until they pick. */
 	private static final Map<UUID, Laser> LOADED = new HashMap<>();
 
+	/** Each player's ship choices. */
+	private static final Map<UUID, ShipOptions> SHIP = new HashMap<>();
+
+	public static ShipOptions ship(net.minecraft.world.entity.player.Player player) {
+		return SHIP.computeIfAbsent(player.getUUID(), k -> new ShipOptions());
+	}
+
 	/** The laser this player has loaded. */
 	public static Laser loaded(net.minecraft.world.entity.player.Player player) {
 		return LOADED.getOrDefault(player.getUUID(), Laser.PLASMA);
@@ -57,7 +64,8 @@ public class OrbitalLaser implements ModInitializer {
 			Laser laser = LOADED.getOrDefault(player.getUUID(), Laser.PLASMA);
 			int seed = (int) (level.getGameTime() % 997) + 1;
 			STRIKES.add(new Strike(level, point, block, laser, seed, player.position()));
-			StrikePayload payload = new StrikePayload(false, point.x, point.y, point.z, seed, laser.ordinal(), block.getX(), block.getY(), block.getZ());
+			StrikePayload payload = new StrikePayload(false, point.x, point.y, point.z, seed, laser.ordinal(), block.getX(), block.getY(), block.getZ(),
+				ship(player).approach, ship(player).arrival, ship(player).colours[laser.ordinal()]);
 			level.players().forEach(p -> ServerPlayNetworking.send(p, payload));
 		}
 	}
@@ -80,6 +88,27 @@ public class OrbitalLaser implements ModInitializer {
 		for (Laser laser : Laser.values()) {
 			root.then(loadCommand(laser));
 		}
+		String[] names = {"approach", "arrival", "colour"};
+		for (int kind = 0; kind < 3; kind++) {
+			int k = kind;
+			LiteralArgumentBuilder<CommandSourceStack> sub = Commands.literal(names[kind]);
+			ShipOptions.Choice[] choices = ShipOptions.of(kind);
+			for (int v = 0; v < choices.length; v++) {
+				int value = v;
+				sub.then(Commands.literal(choices[v].key()).executes(c -> {
+					ServerPlayer p = c.getSource().getPlayerOrException();
+					if (k == ShipOptions.COLOUR && !loaded(p).isShip()) {
+						c.getSource().sendFailure(Component.literal("The colour is the ship's: load the Mothership first"));
+						return 0;
+					}
+					ship(p).set(k, value, loaded(p));
+					c.getSource().sendSuccess(() -> Component.literal(k == ShipOptions.COLOUR ? "The ship is lit " + choices[value].label()
+						: k == ShipOptions.APPROACH ? "The ship comes in " + choices[value].label() : "The ship " + choices[value].label()), false);
+					return 1;
+				}));
+			}
+			root.then(sub);
+		}
 		return root;
 	}
 
@@ -95,6 +124,13 @@ public class OrbitalLaser implements ModInitializer {
 			}
 		});
 
+		PayloadTypeRegistry.serverboundPlay().register(ShipPick.TYPE, ShipPick.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(ShipPick.TYPE, (payload, context) -> {
+			if (payload.kind() >= 0 && payload.kind() <= 2) {
+				ship(context.player()).set(payload.kind(), payload.value(), loaded(context.player()));
+			}
+		});
+
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id("laser_designator"));
 		designator = Registry.register(BuiltInRegistries.ITEM, key,
 			new DesignatorItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).setId(key)));
@@ -106,6 +142,7 @@ public class OrbitalLaser implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			STRIKES.clear();
 			LOADED.clear();
+			SHIP.clear();
 		});
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(

@@ -173,7 +173,7 @@ public final class StrikePass {
 		b.putVec4((float) t.x, (float) t.y, (float) t.z, ClientStrike.ticks() / 20.0f);
 		b.putVec4(ClientStrike.blockX + 0.5f, ClientStrike.blockZ + 0.5f, wing, ClientStrike.laser.index);
 		b.putVec4(ClientStrike.seed, 1.0f, 0, ClientStrike.blockY);
-		b.putVec4(0, 0, 0, 0);
+		b.putVec4(ClientStrike.approach, ClientStrike.arrival, 0, ClientStrike.colour);
 		b.putVec4(0, 0, 0, 0);
 	}
 }
