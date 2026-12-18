@@ -71,5 +71,12 @@ def build(name):
     print(name, len(glsl.splitlines()), "lines;", names)
 
 
+def standalone(name):
+    """The later lasers' passes build on strike.wgsl's helpers up to its fs_main, as the Downfall's does."""
+    return lambda: strike_prefix() + "\n" + (ref / f"mod/shaders/{name}.wgsl").read_text()
+
+for name in args:
+    if name not in PARTS:
+        PARTS[name] = standalone(name)
 for name in (args or list(PARTS)):
     build(name)
