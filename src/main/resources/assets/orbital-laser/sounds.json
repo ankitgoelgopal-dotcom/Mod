@@ -448,5 +448,158 @@
    }
   ],
   "subtitle": "subtitles.orbital-laser.mothership.depart"
+ },
+ "downfall.hum": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/hum",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.hum"
+ },
+ "downfall.divert": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/divert",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.divert"
+ },
+ "downfall.approach": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/approach",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.approach"
+ },
+ "downfall.battery1": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/battery1",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.battery1"
+ },
+ "downfall.battery2": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/battery2",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.battery2"
+ },
+ "downfall.split": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/split",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.split"
+ },
+ "downfall.hit1": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/hit1",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.hit1"
+ },
+ "downfall.hit2": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/hit2",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.hit2"
+ },
+ "downfall.hit3": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/hit3",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.hit3"
+ },
+ "downfall.fall": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/fall",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.fall"
+ },
+ "downfall.crash": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/crash",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.crash"
+ },
+ "downfall.groan1": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/groan1",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.groan1"
+ },
+ "downfall.groan2": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/groan2",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.groan2"
+ },
+ "downfall.rupture": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/rupture",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.rupture"
+ },
+ "downfall.vortex": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/vortex",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.vortex"
+ },
+ "downfall.evaporate": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/evaporate",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.evaporate"
+ },
+ "downfall.after": {
+  "sounds": [
+   {
+    "name": "orbital-laser:downfall/after",
+    "attenuation_distance": 256
+   }
+  ],
+  "subtitle": "subtitles.orbital-laser.downfall.after"
  }
 }
