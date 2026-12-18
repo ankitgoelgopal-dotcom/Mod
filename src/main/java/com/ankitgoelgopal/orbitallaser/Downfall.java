@@ -15,6 +15,131 @@ public final class Downfall {
 	public static final double DF_HOLE_H = 40.0, DF_NEAR = 360.0, DF_MIN = 40.0, DF_BETA = 0.111, DF_G = 16.0;
 	public static final int DF_CHUNKS = 10, DF_SHED = 48, DF_SHED_PER = 6;
 	public static final float DF_SHED_T0 = 15.9f, DF_SHED_DT = 1.6f;
+	public static final float DF_REST = DF_FALL1 + DF_SLIDE + DF_SETTLE;
+	public static final double DF_KEEL_W = 70.0, DF_SKID_W = 60.0, DF_REAL_A = 170.0, DF_BERM_STRETCH = 30.0, DF_BERM_END = 990.0, DF_SLOPE = 1.1;
+	public static final double DF_CRUSH_STRETCH = 60.0, DF_CRATER_R = 115.0;
+	public static final int DFD_N = 96, DF_SLOT = 32, DF_CRATER_D = 56;
+	public static final String[] DF_BERM_BODY = {"dirt", "coarse_dirt", "stone", "gravel", "dirt"};
+	private static final int SINK_N = 184;
+
+	static double keelHw(double a) {
+		return a < 50.0 ? 170.0 : DF_KEEL_W;
+	}
+
+	/** The ground heaped up beside the hull, e blocks out from its edge, x along it from its middle. */
+	public static double bermH(double x, double e) {
+		if (e < 0.0) {
+			return 0.0;
+		}
+		return (14.0 * Math.exp(-Math.pow((e - 14.0) / 13.0, 2)) + 5.0 * Math.exp(-Math.pow((e - 52.0) / 6.0, 2))) * (1.0 - 0.35 * (x + 560.0) / 1120.0);
+	}
+
+	public static int skidDepth(double u) {
+		return (int) Math.floor(12.5 + 8.0 * u + 2.5 * Math.sin(u * 19.0 + 1.0) + 1.5 * Math.sin(u * 41.0));
+	}
+
+	/** The deepest layer a gouge hw wide and depth deep has dug b across from its middle: -1 for none. */
+	public static int stepDepth(double hw, int depth, double b) {
+		double m = (hw - Math.abs(b)) / DF_SLOPE;
+		if ((double) depth <= m) {
+			return depth;
+		}
+		if (m < 2.0) {
+			return -1;
+		}
+		return 3 * (int) Math.floor((m - 2.0) / 3.0) + 2;
+	}
+
+	private static double sm(double x) {
+		x = Math.min(Math.max(x, 0.0), 1.0);
+		return x * x * (3.0 - 2.0 * x);
+	}
+
+	/** The slot the buried keel lies in, a along from the stern's pivot: {half-width, depth}. */
+	public static double[] slot(double a) {
+		double wide = sm((62.0 - a) / 32.0);
+		double wander = 0.94 + 0.04 * Math.sin(a * 0.11 + 1.3) + 0.02 * Math.sin(a * 0.29);
+		double end = Math.pow(Math.min(Math.max((DF_REAL_A - a) / 55.0, 0.0), 1.0), 0.8) * sm((a + 80.0) / 55.0);
+		double hw = Math.min((70.0 + 60.0 * wide) * wander * (0.5 + 0.5 * end), keelHw(a));
+		return new double[] {hw, Math.floor(DF_SLOT * end + 0.5)};
+	}
+
+	/** When the stern, ploughing along the ground, is u of the way from where it struck to where it rests. */
+	public static float skidT(double u) {
+		return DF_FALL1 + DF_SLIDE * (float) (1.0 - Math.sqrt(1.0 - Math.min(Math.max(u, 0.0), 1.0)));
+	}
+
+	/** A smooth noise over the land (0 to 1), scale blocks across. */
+	public static double vnoise(double x, double z, double scale, int seed) {
+		double fx = x / scale, fz = z / scale;
+		double ix = Math.floor(fx), iz = Math.floor(fz);
+		double tx = fx - ix, tz = fz - iz;
+		double sx = tx * tx * (3.0 - 2.0 * tx), sz = tz * tz * (3.0 - 2.0 * tz);
+		double a = vh(ix, iz, seed), b = vh(ix + 1, iz, seed), c = vh(ix, iz + 1, seed), d = vh(ix + 1, iz + 1, seed);
+		return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+	}
+
+	private static double vh(double ix, double iz, int seed) {
+		return mh(((int) ix) * 73_856_093 ^ ((int) iz) * 19_349_663, seed, 77);
+	}
+
+	/** A block the black hole tears up. */
+	public record Torn(int x, int z, float t, boolean wreck, boolean big) { }
+
+	/** The rectangles of chunks a downfall changes that may be out past what the game keeps loaded, as forceload areas {x0, z0, x1, z1}. */
+	public static java.util.List<int[]> forceload(Geo g, Vec3 me) {
+		java.util.TreeSet<long[]> set = new java.util.TreeSet<>((p, q) -> p[0] != q[0] ? Long.compare(p[0], q[0]) : Long.compare(p[1], q[1]));
+		double hw = 282.0 + 64.0;
+		double ca = (DF_REAL_A - 80.0) / 2.0, cb = (DF_REAL_A + 80.0) / 2.0;
+		double midX = g.ps[0] + g.hf[0] * ca, midZ = g.ps[1] + g.hf[1] * ca;
+		double reach = Math.hypot(cb, hw);
+		for (int cz = (int) Math.floor((midZ - reach) / 16.0); cz <= (int) Math.floor((midZ + reach) / 16.0); cz++) {
+			for (int cx = (int) Math.floor((midX - reach) / 16.0); cx <= (int) Math.floor((midX + reach) / 16.0); cx++) {
+				double mx = cx * 16.0 + 8.0 - midX, mz = cz * 16.0 + 8.0 - midZ;
+				double a = mx * g.hf[0] + mz * g.hf[1], b = mz * g.hf[0] - mx * g.hf[1];
+				if (Math.abs(a) <= cb + 12.0 && Math.abs(b) <= hw + 12.0 && Math.hypot(mx + midX - me.x, mz + midZ - me.z) > 150.0) {
+					set.add(new long[] {cz, cx});
+				}
+			}
+		}
+		java.util.function.Consumer<double[]> add = q -> {
+			double x = q[0], z = q[1], r = q[2];
+			for (int cz = (int) Math.floor((z - r) / 16.0); cz <= (int) Math.floor((z + r) / 16.0); cz++) {
+				for (int cx = (int) Math.floor((x - r) / 16.0); cx <= (int) Math.floor((x + r) / 16.0); cx++) {
+					double mx = cx * 16.0 + 8.0, mz = cz * 16.0 + 8.0;
+					if (Math.hypot(mx - x, mz - z) <= r + 12.0 && Math.hypot(mx - me.x, mz - me.z) > 150.0) {
+						set.add(new long[] {cz, cx});
+					}
+				}
+			}
+		};
+		add.accept(new double[] {g.ps[0], g.ps[1], 150.0});
+		add.accept(new double[] {g.c0[0], g.c0[1], 55.0});
+		for (int i = 0; i < DF_SHED; i++) {
+			double[] sl = g.shedLand(i);
+			if (sl[3] == 1 && Math.hypot(sl[0] - me.x, sl[1] - me.z) > 80.0 && Math.hypot(sl[0] - g.ps[0], sl[1] - g.ps[1]) < 700.0) {
+				add.accept(new double[] {sl[0], sl[1], 6.0});
+			}
+		}
+		for (int i = 0; i < DF_CHUNKS; i++) {
+			double[] cl = g.chunkLand(i);
+			if (cl != null) {
+				add.accept(new double[] {cl[0], cl[1], 12.0});
+			}
+		}
+		java.util.List<int[]> out = new java.util.ArrayList<>();
+		for (long[] e : set) {
+			int cz = (int) e[0], cx = (int) e[1];
+			int[] last = out.isEmpty() ? null : out.get(out.size() - 1);
+			if (last != null && last[1] == cz * 16 && last[2] == cx * 16 - 1) {
+				last[2] = cx * 16 + 15;
+			} else {
+				out.add(new int[] {cx * 16, cz * 16, cx * 16 + 15, cz * 16 + 15});
+			}
+		}
+		return out;
+	}
+
 	public static final double[][] DF_HITS = {{-440, 150, 40}, {-300, 150, -110}, {-520, 150, -150}, {-200, 150, 120}, {-545, 150, 60}, {-360, 150, 190}};
 
 	/** How far downrange of the target the stern comes to rest (frame.mod_params[3].z). */
@@ -94,6 +219,8 @@ public final class Downfall {
 		public final int mode;
 		public final double y0, by, roll, mz;
 		public final int seed;
+		private final double[][] sink = new double[SINK_N][];
+		private final double[] rest;
 
 		public Geo(Vec3 point, int by, float wing, int mode, float reach, float seedF) {
 			ax = new double[] {-Math.cos((double) wing), -Math.sin((double) wing)};
@@ -118,6 +245,16 @@ public final class Downfall {
 			mz = sg(3);
 			y0 = point.y + Strike.MS_H;
 			this.by = by;
+			Pose rp = pose(DF_REST);
+			rest = new double[] {rp.s()[1] - rp.a()[1] * DF_XP, rp.a()[1]};
+			float t = DF_FALL1 - 1.0f;
+			int k = 0;
+			while (t < DF_REST && k < SINK_N) {
+				Pose sp = pose(Math.min(t, DF_REST));
+				sink[k] = new double[] {sp.s()[1] - sp.a()[1] * DF_XP, sp.a()[1]};
+				t += 0.05f;
+				k++;
+			}
 		}
 
 		private double sg(int k) {
@@ -250,6 +387,65 @@ public final class Downfall {
 			double[] b = meteor()[1];
 			double d = Math.sqrt((pt[0] - b[0]) * (pt[0] - b[0]) + (pt[1] - b[1]) * (pt[1] - b[1]) + (pt[2] - b[2]) * (pt[2] - b[2]));
 			return new double[] {pt[0], pt[1], pt[2], DF_SPLIT + (float) (d / DF_MV)};
+		}
+
+		/** How far the belly at x along the hull has sunk into the ground at t, and how far it will have once it is at rest. */
+		double[] sunk(double x, float t) {
+			double now = pose(Math.min(t, DF_REST)).world(x, 0.0, 0.0)[1];
+			double rst = pose(DF_REST).world(x, 0.0, 0.0)[1];
+			return new double[] {by - now, by - rst};
+		}
+
+		/** When the belly at x along the hull has gone share of the way down to where it comes to rest. */
+		public float sunkBy(double x, double share) {
+			double restDepth = by - (rest[0] + rest[1] * x);
+			float t = DF_FALL1 - 1.0f;
+			int k = 0;
+			while (t < DF_REST) {
+				double now = k < SINK_N && sink[k] != null ? by - (sink[k][0] + sink[k][1] * x) : sunk(x, t)[0];
+				if (now >= 0.0 && now >= share * restDepth) {
+					return t;
+				}
+				t += 0.05f;
+				k++;
+			}
+			return DF_REST;
+		}
+
+		/** Block i the black hole tears up. */
+		public Torn torn(int i) {
+			int s = seed, k = i;
+			double a = mh(k, s, 21) * 2.0 * Math.PI;
+			double r = 46.0 + 36.0 * mh(k, s, 22);
+			float t = 0.5f + 7.0f * i / DFD_N + 0.3f * (float) mh(k, s, 23);
+			return new Torn((int) Math.floor(ps[0] + Math.cos(a) * r), (int) Math.floor(ps[1] + Math.sin(a) * r), t, mh(k, s, 24) < 0.4, mh(k, s, 25) > 0.7);
+		}
+
+		/** The top block of the ground at column (x, z) near where the stern rests, once it has been levelled and the gouges cut. */
+		public int ground(int x, int z) {
+			double px = x + 0.5, pz = z + 0.5;
+			int by0 = (int) by;
+			int top = by0;
+			double a = (px - ps[0]) * hf[0] + (pz - ps[1]) * hf[1], b = (pz - ps[1]) * hf[0] - (px - ps[0]) * hf[1];
+			if (a >= -80.0 && a < DF_REAL_A) {
+				double[] sl = slot(a);
+				int j = stepDepth(sl[0], (int) sl[1], b);
+				if (j >= 0) {
+					top = Math.min(top, by0 - j - 1);
+				}
+			}
+			double skid = Math.hypot(ps[0] - c0[0], ps[1] - c0[1]);
+			if (skid > 2.0) {
+				double dx = (ps[0] - c0[0]) / skid, dz = (ps[1] - c0[1]) / skid;
+				double a2 = (px - c0[0]) * dx + (pz - c0[1]) * dz, b2 = (pz - c0[1]) * dx - (px - c0[0]) * dz;
+				if (a2 >= 0.0 && a2 < skid) {
+					int j = stepDepth(DF_SKID_W, skidDepth(a2 / skid), b2);
+					if (j >= 0) {
+						top = Math.min(top, by0 - j - 1);
+					}
+				}
+			}
+			return top;
 		}
 
 		/** Chunk i blown off the roof's edge: {x, y, z, vx, vy, vz, t}, or null if it would be thrown back at the player. */

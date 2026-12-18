@@ -99,11 +99,18 @@ public final class Strike {
 	private final Vec3 me;
 	/** The way the ship comes in (ShipOptions.APPROACHES). */
 	private final int approach;
+	/** The column the shape helpers centre on (the original's p.bx, p.bz): the target block, moved by the stages that work somewhere else. */
+	private int cx, cz;
+	/** Terrain commands, run a tick's worth at a time (CMD_BUDGET), the spare ones only when nothing else is waiting. */
+	private final ArrayDeque<String> cmds = new ArrayDeque<>(), spareCmds = new ArrayDeque<>();
+	private static final int CMD_BUDGET = 700, SPARE_CMD_BUDGET = 300;
 	private long order;
 	private int ticks;
 
 	public Strike(ServerLevel level, Vec3 point, BlockPos hit, Laser laser, int seed, Vec3 me, int approach) {
 		this.approach = approach;
+		this.cx = hit.getX();
+		this.cz = hit.getZ();
 		this.laser = laser;
 		this.me = me;
 		this.seed = seed;
@@ -122,7 +129,7 @@ public final class Strike {
 	}
 
 	public boolean finished() {
-		return timelineDone() && events.isEmpty() && fills.isEmpty() && spare.isEmpty();
+		return timelineDone() && events.isEmpty() && fills.isEmpty() && spare.isEmpty() && cmds.isEmpty() && spareCmds.isEmpty();
 	}
 
 	public void tick() {
@@ -140,6 +147,12 @@ public final class Strike {
 	// ---- world changes ----
 
 	private void drain() {
+		for (int n = 0; n < CMD_BUDGET && !cmds.isEmpty(); n++) {
+			runCommand(cmds.poll());
+		}
+		for (int n = 0; n < SPARE_CMD_BUDGET && cmds.isEmpty() && !spareCmds.isEmpty(); n++) {
+			runCommand(spareCmds.poll());
+		}
 		int[] budget = {CHANGE_BUDGET, VISIT_BUDGET};
 		while (budget[0] > 0 && budget[1] > 0 && !(fills.isEmpty() && spare.isEmpty())) {
 			ArrayDeque<Fill> q = fills.isEmpty() ? spare : fills;
@@ -231,7 +244,7 @@ public final class Strike {
 				sum += Math.sqrt(Math.max(r * r - dz * dz, 0));
 			}
 			int hw = (int) (sum / (b - a) * (1.0 + rng.uniform(-rough, rough)) + 0.5);
-			out.add(new int[] {hit.getX() - hw, hit.getZ() - r + a, hit.getX() + hw, hit.getZ() - r + b - 1});
+			out.add(new int[] {cx - hw, cz - r + a, cx + hw, cz - r + b - 1});
 		}
 		return out;
 	}
@@ -258,8 +271,8 @@ public final class Strike {
 	private void mottle(Rng rng, int r, int yLo, int yHi, float t, int n) {
 		for (int i = 0; i < n; i++) {
 			double a = rng.uniform(0.0, 2.0 * Math.PI);
-			int x = hit.getX() + round(Math.cos(a) * (r + 1));
-			int z = hit.getZ() + round(Math.sin(a) * (r + 1));
+			int x = cx + round(Math.cos(a) * (r + 1));
+			int z = cz + round(Math.sin(a) * (r + 1));
 			int s = rng.pick(1, 1, 2);
 			float total = 0;
 			for (int k = 1; k < laser.lining.length; k++) {
@@ -1043,6 +1056,657 @@ public final class Strike {
 		for (float tk : new float[] {0.2f, 2.0f, 5.0f, 8.0f, 11.2f}) {
 			command(Downfall.DF_OPEN + tk, f("execute positioned %.1f %d %.1f run kill @e[type=!minecraft:player,distance=..140]", hole[0], by, hole[2]));
 		}
+		int floorY = level.dimension() == Level.OVERWORLD ? -59 : level.dimension() == Level.NETHER ? 5 : 1;
+		int sky = level.dimension() == Level.OVERWORLD ? 319 : level.dimension() == Level.NETHER ? 122 : 255;
+		dfTerrain(new Rng((hit.getX() * 73_856_093L) ^ (hit.getZ() * 19_349_663L) ^ by), g, floorY, sky);
+	}
+
+	// ---- the downfall's land (strike.rs: df_*) ----
+
+	private static String mc(String name) {
+		return name.startsWith("minecraft:") || name.startsWith("#") ? name : "minecraft:" + name;
+	}
+
+	private static List<String> fillCmds(List<int[]> rs, int yLo, int yHi, String block, String replace, int grow) {
+		String suffix = replace == null ? "" : " replace " + replace;
+		List<String> out = new ArrayList<>();
+		for (int[] q : rs) {
+			out.add("fill " + (q[0] - grow) + " " + yLo + " " + (q[1] - grow) + " " + (q[2] + grow) + " " + yHi + " " + (q[3] + grow) + " " + mc(block) + suffix);
+		}
+		return out;
+	}
+
+	/** Only the ends of each row (and the first and last rows whole): the wall of a dug disc. */
+	private static List<String> edgeFills(List<int[]> rs, int yLo, int yHi, String block, String replace, int grow) {
+		List<String> out = new ArrayList<>();
+		for (int i = 0; i < rs.size(); i++) {
+			int[] q = rs.get(i);
+			int za = q[1] - (i == 0 ? grow : 0), zb = q[3] + (i + 1 == rs.size() ? grow : 0);
+			String tail = " " + yLo + " " + za;
+			if (i == 0 || i + 1 == rs.size() || q[2] - q[0] <= 4 * grow + 2) {
+				out.add("fill " + (q[0] - grow) + tail + " " + (q[2] + grow) + " " + yHi + " " + zb + " " + mc(block) + " replace " + replace);
+			} else {
+				out.add("fill " + (q[0] - grow) + tail + " " + (q[0] + grow) + " " + yHi + " " + zb + " " + mc(block) + " replace " + replace);
+				out.add("fill " + (q[2] - grow) + tail + " " + (q[2] + grow) + " " + yHi + " " + zb + " " + mc(block) + " replace " + replace);
+			}
+		}
+		return out;
+	}
+
+	private List<String> discCmds(Rng r, int rad, int yLo, int yHi, String block, double rough, String replace) {
+		return fillCmds(rects(r, rad, rough), yLo, yHi, block, replace, 0);
+	}
+
+	private static String pickOf(Rng r, String... items) {
+		return items[Math.min((int) (r.next() * items.length), items.length - 1)];
+	}
+
+	/** Like dig, but lining only the disc's wall, in the commonest ground: for big craters. */
+	private void digRim(Rng r, int rad, int yLo, int yHi, float t, double rough) {
+		String prim = laser.lining[0];
+		List<int[]> rs = rects(r, rad, rough);
+		for (String tag : new String[] {"#minecraft:base_stone_overworld", "#minecraft:dirt", "#minecraft:sand"}) {
+			for (String c : edgeFills(rs, yLo - 1, yHi, prim, tag, 2)) {
+				terrain(t - 0.05f, c);
+			}
+		}
+		for (String c : fillCmds(rs, yLo, yHi, "air", null, 0)) {
+			terrain(t, c);
+		}
+	}
+
+	/** A heap of the wreck lying on the ground at column (x, z): dark metal, a few of its green lights still glowing in it. */
+	private void dfPile(Rng r, int x, int z, float t, int s) {
+		String a = pickOf(r, "polished_blackstone", "blackstone", "polished_deepslate", "deepslate_tiles", "obsidian");
+		String b = pickOf(r, "polished_blackstone", "blackstone", "polished_deepslate", "deepslate_tiles", "obsidian");
+		terrain(t, surf(x, z, f("fill ~-%d ~ ~-%d ~%d ~%d ~%d minecraft:%s keep", s, s, s, Math.max(s, 1), s, a)));
+		terrain(t, surf(x, z, f("fill ~-%d ~ ~ ~%d ~ ~ minecraft:%s", s, s, b)));
+		if (r.next() < 0.6) {
+			String lit = pickOf(r, "verdant_froglight", "green_stained_glass", "tinted_glass");
+			terrain(t + 0.05f, surf(x, z, "setblock ~ ~ ~ minecraft:" + lit));
+		}
+		if (r.next() < 0.5) {
+			terrain(t + 0.4f, surf(x + s + 1, z, "setblock ~ ~ ~ minecraft:fire keep"));
+		}
+	}
+
+	/** Where the stern strikes: everything over the ground round it blasted away, a crater, its walls fused. */
+	private void dfImpact(Rng r, Downfall.Geo g, int sky) {
+		float t = Downfall.DF_FALL1;
+		cx = (int) Math.floor(g.c0[0]);
+		cz = (int) Math.floor(g.c0[1]);
+		int by = hit.getY();
+		for (String c : discCmds(r, 48, by + 1, by + 20, "air", 0.12, null)) {
+			terrain(t + 0.1f, c);
+		}
+		clearAbove(r, t + 0.2f, 48, by + 21, sky, 0.12);
+		for (int d = 0; d < 12; d += 2) {
+			int rr = Math.max((int) (36.0 * Math.sqrt(1.0 - d / 12.5)), 4);
+			float tl = t + 0.15f + d * 0.05f;
+			digRim(r, rr, by - d - 1, by - d, tl, 0.1);
+			mottle(r, rr, by - d - 1, by - d, tl, 10);
+		}
+		for (int i = 0; i < 30; i++) {
+			double a = r.uniform(0.0, 2.0 * Math.PI);
+			double rr = r.uniform(38.0, 70.0);
+			float dt = (float) r.uniform(0.5, 3.0);
+			terrain(t + dt, surf(cx + (int) (Math.cos(a) * rr), cz + (int) (Math.sin(a) * rr), "setblock ~ ~ ~ minecraft:fire keep"));
+		}
+	}
+
+	/** Round where the stern comes to rest the land is flattened to the target's level and charred. */
+	private void dfLevel(Rng r, Downfall.Geo g, int sky) {
+		float t = Downfall.DF_FALL1 + Downfall.DF_SLIDE * 0.6f;
+		cx = (int) Math.floor(g.ps[0]);
+		cz = (int) Math.floor(g.ps[1]);
+		int by = hit.getY();
+		for (String c : discCmds(r, 88, by + 1, by + 15, "air", 0.1, null)) {
+			terrain(t, c);
+		}
+		clearAbove(r, t + 0.5f, 88, by + 16, sky, 0.1);
+		String[][] rows = {{"96", "coarse_dirt", "grass_block"}, {"92", "blackstone", "dirt"}, {"90", "smooth_basalt", "sand"}};
+		for (String[] row : rows) {
+			for (String c : discCmds(r, Integer.parseInt(row[0]), by - 2, by, row[1], 0.12, "minecraft:" + row[2])) {
+				float dt = (float) r.next() * 1.5f;
+				terrain(t + 0.6f + dt, c);
+			}
+		}
+	}
+
+	private interface Profile {
+		/** {half-width, depth, time} of the gouge d along, or null for none. */
+		double[] at(double d);
+	}
+
+	private static String alongFill(boolean alongX, int c, int n0, int n1, int y0, int y1, String what) {
+		return alongX ? "fill " + c + " " + y0 + " " + n0 + " " + c + " " + y1 + " " + n1 + " " + what
+			: "fill " + n0 + " " + y0 + " " + c + " " + n1 + " " + y1 + " " + c + " " + what;
+	}
+
+	/** The stretch d0..d1 blocks of a gouge from (fx, fz) along dir: each column cut when prof says, its walls and floor fused into the lining, fires and molten rock. */
+	private void dfCut(Rng r, double fx, double fz, double dx, double dz, double d0, double d1, Float spare, Profile prof) {
+		int by = hit.getY();
+		boolean alongX = Math.abs(dx) >= Math.abs(dz);
+		double m = alongX ? dx : dz, n = alongX ? dz : dx;
+		double pm = alongX ? fx : fz, pn = alongX ? fz : fx;
+		double ma = pm + m * d0, mb = pm + m * d1;
+		int cLo = (int) Math.floor(Math.min(ma, mb) - 0.5) - 1, cHi = (int) Math.ceil(Math.max(ma, mb) - 0.5) + 1;
+		for (int c = cLo; c <= cHi; c++) {
+			double d = (c + 0.5 - pm) / m;
+			if (d < d0 || d >= d1) {
+				continue;
+			}
+			double[] pf = prof.at(d);
+			if (pf == null) {
+				continue;
+			}
+			double hw = pf[0];
+			int depth = (int) pf[1];
+			float t = (float) pf[2];
+			double nc = pn + n * d;
+			for (int k0 = 0; k0 <= depth; k0 += 3) {
+				int j1 = Math.min(k0 + 2, depth);
+				double w = hw - j1 * Downfall.DF_SLOPE;
+				if (w < 0.5) {
+					break;
+				}
+				double e = w / Math.abs(m);
+				int n0 = (int) Math.ceil(nc - e - 0.5), n1 = (int) Math.floor(nc + e - 0.5);
+				String cmd = alongFill(alongX, c, n0, n1, by - j1, by - k0, "minecraft:air");
+				if (spare != null) {
+					spareTerrain(spare, cmd);
+				} else {
+					terrain(t, cmd);
+				}
+			}
+			double e = hw / Math.abs(m);
+			int n0 = (int) Math.ceil(nc - e - 0.5), n1 = (int) Math.floor(nc + e - 0.5);
+			int y0 = by - depth;
+			if (spare != null) {
+				continue;
+			}
+			// whatever stands over it, down from its own top, in pieces (a fill's cap), on the spare budget
+			for (int a = n0; a <= n1; ) {
+				int b = Math.min(a + 31, n1);
+				int mid = (a + b) / 2;
+				int x = alongX ? c : mid, z = alongX ? mid : c;
+				String rel = alongX ? "fill ~ ~30 ~" + (a - mid) + " ~ " + (by + 1) + " ~" + (b - mid) + " minecraft:air"
+					: "fill ~" + (a - mid) + " ~30 ~ ~" + (b - mid) + " " + (by + 1) + " ~ minecraft:air";
+				spareTerrain(t + 0.1f, surf(x, z, rel));
+				a = b + 1;
+			}
+			// its lips charred, molten rock left along its floor, fires catching
+			String[][] lips = {{"coarse_dirt", "grass_block"}, {"blackstone", "dirt"}};
+			for (String[] lip : lips) {
+				String what = "minecraft:" + lip[0] + " replace minecraft:" + lip[1];
+				terrain(t + 0.4f, alongFill(alongX, c, n0 - 10, n0 - 3, by - 3, by + 1, what));
+				terrain(t + 0.4f, alongFill(alongX, c, n1 + 3, n1 + 10, by - 3, by + 1, what));
+			}
+			int mid = (int) Math.floor(nc);
+			if (Math.floorMod(c, 7) == 0) {
+				int w = r.integer(-(int) (hw * 0.6), (int) (hw * 0.6));
+				terrain(t + 0.5f, alongFill(alongX, c, mid + w - 1, mid + w + 1, y0, y0, "minecraft:magma_block"));
+			}
+			if (Math.floorMod(c, 11) == 0) {
+				terrain(t + 0.6f, alongFill(alongX, c, mid, mid, y0, y0, "minecraft:lava"));
+			}
+			if (Math.floorMod(c, 4) == 0) {
+				int lip = r.next() < 0.5 ? n0 - r.integer(2, 8) : n1 + r.integer(2, 8);
+				int x = alongX ? c : lip, z = alongX ? lip : c;
+				float dt = (float) r.uniform(0.3, 2.0);
+				terrain(t + dt, surf(x, z, "setblock ~ ~ ~ minecraft:fire keep"));
+			}
+			if (Math.floorMod(c, 9) == 0) {
+				int x = alongX ? c : mid, z = alongX ? mid : c;
+				double pitch = r.uniform(0.5, 0.75);
+				terrain(t, f("playsound minecraft:block.stone.break block @a %d %d %d 4 %.2f", x, by, z, pitch));
+			}
+		}
+	}
+
+	/** The earth the hull shoves aside, heaped along both its sides for the stretch a0..a1 along it. */
+	private void dfBerms(Rng r, Downfall.Geo g, double a0, double a1) {
+		Downfall.Pose rest = g.pose(Downfall.DF_REST);
+		for (double a = a0; a < a1; a += 6.0) {
+			for (double side : new double[] {-1.0, 1.0}) {
+				for (double e = 4.0; e < 64.0; e += 6.0) {
+					double ja = a + r.uniform(-2.5, 2.5), je = e + r.uniform(-2.5, 2.5);
+					double x = ja + Downfall.DF_XP;
+					double hw = Math.max(Math.max(Downfall.msHalfW(x - 7.0), Downfall.msHalfW(x)), Downfall.msHalfW(x + 7.0));
+					double[] q = rest.world(x, 0.0, side * (hw + je));
+					int bx = (int) Math.floor(q[0]), bz = (int) Math.floor(q[2]);
+					double lump = 0.75 + 0.5 * Downfall.vnoise(q[0], q[2], 18.0, g.seed ^ 0x77);
+					double ends = Math.min(Math.min(Math.max((ja + 80.0) / 40.0, 0.0), 1.0), Math.min(Math.max((Downfall.DF_BERM_END - ja) / 40.0, 0.0), 1.0));
+					boolean reach = je < 40.0 + 24.0 * Downfall.vnoise(q[0], q[2], 30.0, g.seed ^ 0x99);
+					int h = round(Downfall.bermH(x, je) * lump * ends * (reach ? 1.0 : 0.0));
+					float ts = g.sunkBy(x, 0.6);
+					if (h >= 1) {
+						String blk = pickOf(r, Downfall.DF_BERM_BODY);
+						int rr = r.integer(3, 5);
+						terrain(ts, surf(bx, bz, f("fill ~-%d ~-4 ~-%d ~%d ~%d ~%d minecraft:%s replace minecraft:water", rr, rr, rr - 1, h - 1, rr - 1, blk)));
+						terrain(ts, surf(bx, bz, f("fill ~-%d ~ ~-%d ~%d ~%d ~%d minecraft:%s keep", rr, rr, rr - 1, h - 1, rr - 1, blk)));
+						if (h >= 3 && r.next() < 0.45) {
+							String cap = pickOf(r, "gravel", "cobblestone", "coarse_dirt");
+							int c = r.integer(1, 2);
+							terrain(ts, surf(bx, bz, f("fill ~-%d ~ ~-%d ~%d ~%d ~%d minecraft:%s keep", c, c, c, r.integer(0, 1), c, cap)));
+						}
+					}
+				}
+			}
+		}
+	}
+
+	/** Earth spilling back off the heaps against the hull as it settles: n falling blocks. */
+	private void dfSpills(Rng r, Downfall.Geo g, int n) {
+		Downfall.Pose rest = g.pose(Downfall.DF_REST);
+		float t0 = Downfall.DF_FALL1 + Downfall.DF_SLIDE;
+		for (int i = 0; i < n; i++) {
+			double x = r.uniform(-80.0, Downfall.DF_BERM_END) + Downfall.DF_XP;
+			double side = r.next() < 0.5 ? -1.0 : 1.0;
+			double e = 14.0 + r.uniform(-4.0, 6.0);
+			double[] q = rest.world(x, 0.0, side * (Downfall.msHalfW(x) + e));
+			double ix = -rest.d()[0] * side, iz = -rest.d()[2] * side;
+			double sp = r.uniform(0.15, 0.45);
+			String blk = pickOf(r, Downfall.DF_BERM_BODY);
+			float tl = Math.max(t0 + (float) r.uniform(0.6, Downfall.DF_SETTLE + 1.5), g.sunkBy(x, 0.6) + 0.3f);
+			double y = g.by + Downfall.bermH(x, e) + 1.0;
+			terrain(tl, f("summon minecraft:falling_block %.1f %.1f %.1f {BlockState:{Name:\"minecraft:%s\"},Time:1,DropItem:0b,Motion:[%.3fd,0.15d,%.3fd]}", q[0], y, q[2], blk, ix * sp, iz * sp));
+		}
+	}
+
+	/** Whatever stood on the land under the hull, from a0 to a1 along from the stern's pivot, crushed by it as it came down there. */
+	private void dfSwallowed(Rng r, Downfall.Geo g, double a0, double a1) {
+		Downfall.Pose rest = g.pose(Downfall.DF_REST);
+		int by = hit.getY();
+		String[] ground = {"coarse_dirt", "gravel", "coarse_dirt", "rooted_dirt", "cobblestone", "tuff"};
+		String[] rubble = {"cobblestone", "blackstone", "basalt", "cobbled_deepslate", "gravel"};
+		for (double a = a0; a < Math.min(a1, 1040.0); a += 8.0) {
+			double x = a + Downfall.DF_XP;
+			double hw = Downfall.msHalfW(x) - 4.0;
+			float ts = Math.max(g.sunkBy(x - 4.0, 0.0), g.sunkBy(x + 4.0, 0.0)) + 0.1f;
+			double inner = Downfall.slot(a)[0] + 16.0;
+			for (double z = -hw; z <= hw; z += 8.0) {
+				double[] q = rest.world(x, 0.0, z);
+				int bx = (int) Math.floor(q[0] + r.uniform(-2.0, 2.0)), bz = (int) Math.floor(q[2] + r.uniform(-2.0, 2.0));
+				int rr = r.integer(4, 5);
+				if (Math.abs(z) > hw - 14.0 * Downfall.vnoise(q[0], q[2], 20.0, g.seed ^ 0x5d)) {
+					continue;
+				}
+				int s1 = rr - 1;
+				spareTerrain(ts, surf(bx, bz, f("fill ~-%d ~16 ~-%d ~%d ~1 ~%d minecraft:air", rr, rr, s1, s1)));
+				int k;
+				if (a < Downfall.DF_REAL_A) {
+					int lv = by + 1 + (int) Math.min(Math.max(Math.abs(z) - inner, 0.0) * 0.28 + Math.max(a - 110.0, 0.0) * 0.3 + 3.0 * Downfall.vnoise(q[0], q[2], 24.0, g.seed ^ 0x31), 24.0);
+					spareTerrain(ts, surf(bx, bz, f("fill ~-%d ~ ~-%d ~%d %d ~%d minecraft:air", rr, rr, s1, lv, s1)));
+					k = 0;
+				} else {
+					boolean crater = r.next() < 0.12;
+					k = 1 + round(5.0 * Downfall.vnoise(q[0], q[2], 40.0, g.seed ^ 0x6b)) + (crater ? 3 + (int) (4.0 * r.next()) : 0);
+					spareTerrain(ts, surf(bx, bz, f("fill ~-%d ~ ~-%d ~%d ~-%d ~%d minecraft:air", rr, rr, s1, k, s1)));
+				}
+				String gr = ground[(int) (r.next() * ground.length) % ground.length];
+				float tl = ts + 0.5f;
+				spareTerrain(tl, surf(bx, bz, f("fill ~-%d ~-%d ~-%d ~%d ~-%d ~%d minecraft:%s replace #minecraft:dirt", rr, k + 4, rr, s1, Math.max(k, 1), s1, gr)));
+				if (r.next() < 0.35) {
+					String rb = rubble[(int) (r.next() * rubble.length) % rubble.length];
+					int dx = (int) (r.next() * 6.0) - 3, dz = (int) (r.next() * 6.0) - 3;
+					int hgt = (int) (r.next() * 2.0);
+					int dz2 = dz + (int) (r.next() * 2.0);
+					spareTerrain(tl, surf(bx, bz, f("fill ~%d ~ ~%d ~%d ~%d ~%d minecraft:%s", dx, dz, dx + 1, hgt, dz2, rb)));
+				}
+			}
+		}
+	}
+
+	/** The wreck strewn round it: heaps along the gouge's lips, and the pieces lying where the black hole will tear them up. */
+	private void dfWreck(Rng r, Downfall.Geo g) {
+		float t = Downfall.DF_FALL1 + Downfall.DF_SLIDE + 0.3f;
+		String[] wreck = {"polished_blackstone", "polished_deepslate", "obsidian", "deepslate_tiles"};
+		for (int i = 0; i < Downfall.DFD_N; i++) {
+			Downfall.Torn tn = g.torn(i);
+			if (tn.wreck()) {
+				String blk = pickOf(r, wreck);
+				int y = g.ground(tn.x(), tn.z()) + 1;
+				if (tn.big()) {
+					terrain(t + 0.2f, f("fill %d %d %d %d %d %d minecraft:%s", tn.x() - 1, y, tn.z() - 1, tn.x(), y + 1, tn.z(), blk));
+				} else {
+					terrain(t + 0.2f, f("setblock %d %d %d minecraft:%s", tn.x(), y, tn.z(), blk));
+				}
+			}
+		}
+		Downfall.Pose rest = g.pose(Downfall.DF_FALL1 + Downfall.DF_SLIDE);
+		for (int k = 0; k < 28; k++) {
+			double x = r.uniform(-560.0, -100.0);
+			double z = r.uniform(78.0, 115.0) * (k % 2 == 0 ? 1.0 : -1.0);
+			double[] q = rest.world(x, 0.0, z);
+			if (Math.hypot(q[0] - g.ps[0], q[2] - g.ps[1]) < 100.0) {
+				continue;
+			}
+			int s = r.pick(1, 1, 2);
+			float dt = (float) r.uniform(0.0, 0.8);
+			dfPile(r, (int) Math.floor(q[0]), (int) Math.floor(q[2]), t + dt, s);
+		}
+	}
+
+	/** The black hole's crater: a bowl falling away steeper towards its middle, dug in layers of three, each a ragged disc. */
+	private void dfCrater(Rng r, double rCap, float t0, float dt) {
+		int by = hit.getY();
+		for (int d = 0; d < Downfall.DF_CRATER_D; d += 3) {
+			double rr = Math.min(Downfall.DF_CRATER_R * Math.pow(1.0 - (double) d / Downfall.DF_CRATER_D, 1.0 / 1.6), rCap);
+			if (rr >= 3.0) {
+				float tl = t0 + dt * d / Downfall.DF_CRATER_D;
+				for (String c : fillCmds(rects(r, (int) rr, 0.14), by - d - 2, by - d, "air", null, 0)) {
+					terrain(tl, c);
+				}
+			}
+		}
+	}
+
+	private void dfHoleTear(Rng r, Downfall.Geo g) {
+		float t = Downfall.DF_OPEN;
+		int by = hit.getY();
+		for (int i = 0; i < Downfall.DFD_N; i++) {
+			Downfall.Torn tn = g.torn(i);
+			float tl = t + tn.t();
+			int gy = g.ground(tn.x(), tn.z());
+			int y = tn.wreck() ? gy + 1 : gy - (tn.big() ? 1 : 0);
+			if (tn.big()) {
+				terrain(tl, f("fill %d %d %d %d %d %d minecraft:air", tn.x() - 1, y, tn.z() - 1, tn.x(), y + 1, tn.z()));
+			} else {
+				terrain(tl, f("setblock %d %d %d minecraft:air", tn.x(), y, tn.z()));
+			}
+			if (i % 6 == 0) {
+				terrain(tl, f("particle minecraft:block{block_state:\"minecraft:blackstone\"} %d %d %d 0.8 0.3 0.8 0.3 20 force", tn.x(), by + 1, tn.z()));
+			}
+		}
+		dfCrater(r, 44.0, t + 0.4f, 2.0f);
+	}
+
+	/** The land dragged round into spiral arms, from the outside in. */
+	private void dfHoleArms(Rng r, int bx, int bz) {
+		float t = Downfall.DF_OPEN;
+		String[] arms = {"blackstone", "basalt", "sculk", "smooth_basalt", "crying_obsidian"};
+		String[] lips = {"gravel", "coarse_dirt", "cobblestone", "blackstone"};
+		double a0 = r.uniform(0.0, 2.0 * Math.PI);
+		for (int arm = 0; arm < 4; arm++) {
+			int lastX = Integer.MIN_VALUE, lastZ = Integer.MIN_VALUE;
+			for (int i = 0; i < 150; i++) {
+				double u = i / 149.0;
+				double rr = 86.0 + 64.0 * u;
+				double a = a0 + arm * Math.PI / 2.0 + Math.log(rr / 86.0) * 2.6 + r.uniform(-0.03, 0.03);
+				int x = bx + round(Math.cos(a) * rr), z = bz + round(Math.sin(a) * rr);
+				if (x == lastX && z == lastZ) {
+					continue;
+				}
+				lastX = x;
+				lastZ = z;
+				String blk = pickOf(r, arms);
+				float tl = t + 0.6f + (float) (1.0 - u) * 5.0f;
+				int deep = u < 0.7 ? 3 : 2;
+				terrain(tl, surf(x, z, f("fill ~-1 ~-%d ~-1 ~1 ~-1 ~1 minecraft:air", deep)));
+				for (String tag : new String[] {"#minecraft:dirt", "#minecraft:base_stone_overworld"}) {
+					terrain(tl + 0.05f, surf(x, z, f("fill ~-1 ~-1 ~-1 ~1 ~-1 ~1 minecraft:%s replace %s", blk, tag)));
+				}
+				if (i % 2 == 0) {
+					int ox = bx + round(Math.cos(a) * (rr + 3.0)), oz = bz + round(Math.sin(a) * (rr + 3.0));
+					String lip = pickOf(r, lips);
+					terrain(tl + 0.1f, surf(ox, oz, f("fill ~-1 ~ ~-1 ~1 ~%d ~1 minecraft:%s keep", u < 0.5 ? 1 : 0, lip)));
+				}
+			}
+		}
+	}
+
+	/** Rubble: the ground and the wreck the hole threw back as it collapsed, in heaps in the crater and along the slot, and a lip round the rim. */
+	private void dfRubble(Rng r, Downfall.Geo g, float t) {
+		String[] rubble = {"gravel", "cobblestone", "coarse_dirt", "blackstone", "cobbled_deepslate", "tuff"};
+		String[] wreck = {"polished_blackstone", "deepslate_tiles", "obsidian"};
+		java.util.function.Consumer<double[]> heap = q -> {
+			int x = (int) Math.floor(q[0]), z = (int) Math.floor(q[1]);
+			int s = (int) q[2], h = (int) q[3];
+			float dt = (float) q[4];
+			String a = pickOf(r, rubble);
+			String b = r.next() < 0.25 ? pickOf(r, wreck) : pickOf(r, rubble);
+			terrain(t + dt, surf(x, z, f("fill ~-%d ~ ~-%d ~%d ~%d ~%d minecraft:%s keep", s, s, s, h, s, a)));
+			if (s > 1) {
+				int s2 = s / 2, h2 = h + 1;
+				terrain(t + dt + 0.05f, surf(x, z, f("fill ~-%d ~ ~-%d ~%d ~%d ~%d minecraft:%s keep", s2, s2, s2, h2, s2, b)));
+			}
+		};
+		for (int i = 0; i < 70; i++) {
+			double a = r.uniform(0.0, 2.0 * Math.PI);
+			double rr = Downfall.DF_CRATER_R * Math.sqrt(r.next()) * 0.9;
+			int s = r.integer(1, 4), h = r.integer(0, 2);
+			double dt = r.next();
+			heap.accept(new double[] {g.ps[0] + Math.cos(a) * rr, g.ps[1] + Math.sin(a) * rr, s, h, dt});
+		}
+		for (int i = 0; i < 90; i++) {
+			double a = r.uniform(40.0, Downfall.DF_REAL_A - 10.0);
+			double[] sl = Downfall.slot(a);
+			double foot = Math.max(sl[0] - sl[1] * Downfall.DF_SLOPE, 4.0);
+			double side = r.next() < 0.5 ? -1.0 : 1.0;
+			double b = r.next() < 0.6 ? side * (foot - r.uniform(0.0, 5.0)) : r.uniform(-foot, foot);
+			double x = g.ps[0] + g.hf[0] * a - g.hf[1] * b, z = g.ps[1] + g.hf[1] * a + g.hf[0] * b;
+			int s = r.integer(1, 3), h = r.integer(0, 3);
+			double dt = r.next();
+			heap.accept(new double[] {x, z, s, h, dt});
+		}
+		for (int k = 0; k < 64; k++) {
+			double a = k / 64.0 * 2.0 * Math.PI + r.uniform(-0.04, 0.04);
+			double rr = Downfall.DF_CRATER_R + r.uniform(2.0, 9.0);
+			int s = r.integer(2, 4);
+			double dt = r.next() * 0.5;
+			heap.accept(new double[] {g.ps[0] + Math.cos(a) * rr, g.ps[1] + Math.sin(a) * rr, s, 1, dt});
+		}
+	}
+
+	/** The site's ground, scarred: patches over the crater, the slot and the gouge of scorched stone, blackstone, basalt, tuff, coarse dirt or gravel. */
+	private void dfScar(Rng r, Downfall.Geo g, float t, int side) {
+		int seed = g.seed;
+		double skid = Math.hypot(g.ps[0] - g.c0[0], g.ps[1] - g.c0[1]);
+		double back = Math.min((g.c0[0] - g.ps[0]) * g.hf[0] + (g.c0[1] - g.ps[1]) * g.hf[1], 0.0) - 60.0;
+		for (double a = Math.min(-Downfall.DF_CRATER_R - 30.0, back); a < Downfall.DF_REAL_A + 10.0; a += 7.0) {
+			double b0 = side == 0 ? -190.0 : 0.0, b1 = side == 0 ? 0.0 : 190.0;
+			for (double b = b0; b < b1; b += 7.0) {
+				double ja = a + r.uniform(-2.5, 2.5), jb = b + r.uniform(-2.5, 2.5);
+				double x = g.ps[0] + g.hf[0] * ja - g.hf[1] * jb, z = g.ps[1] + g.hf[1] * ja + g.hf[0] * jb;
+				double rr = Math.hypot(ja, jb);
+				boolean inSlot = ja >= -80.0 && ja < Downfall.DF_REAL_A && Downfall.stepDepth(Downfall.slot(ja)[0] + 4.0, 0, jb) >= 0;
+				double dx = (g.ps[0] - g.c0[0]) / Math.max(skid, 1.0), dz = (g.ps[1] - g.c0[1]) / Math.max(skid, 1.0);
+				double ra = (x - g.c0[0]) * dx + (z - g.c0[1]) * dz;
+				double rb = Math.abs((z - g.c0[1]) * dx - (x - g.c0[0]) * dz);
+				boolean inSkid = skid > 2.0 && ra >= -10.0 && ra < skid + 10.0 && rb < Downfall.DF_SKID_W + 6.0;
+				boolean atStrike = Math.hypot(x - g.c0[0], z - g.c0[1]) < 58.0;
+				if (rr < Downfall.DF_CRATER_R + 26.0 || inSlot || inSkid || atStrike) {
+					double v = Downfall.vnoise(x, z, 26.0, seed);
+					double w = Downfall.vnoise(x, z, 9.0, seed ^ 0x5bd1);
+					double hot = Math.max(1.0 - rr / 70.0, 0.0);
+					String blk;
+					if (hot > 0.2 && w > 0.62) {
+						blk = "obsidian";
+					} else if (hot > 0.1 && w < 0.08) {
+						blk = "magma_block";
+					} else if (v < 0.16) {
+						blk = "coarse_dirt";
+					} else if (v < 0.3) {
+						blk = "gravel";
+					} else if (v < 0.46) {
+						blk = "tuff";
+					} else if (v < 0.6) {
+						blk = "blackstone";
+					} else if (v < 0.72) {
+						blk = "basalt";
+					} else if (v < 0.84) {
+						blk = "deepslate";
+					} else if (w > 0.5) {
+						blk = "smooth_basalt";
+					} else {
+						blk = "cobbled_deepslate";
+					}
+					for (String tag : new String[] {"#minecraft:base_stone_overworld", "#minecraft:dirt", "minecraft:blackstone"}) {
+						spareTerrain(t, surf((int) Math.floor(x), (int) Math.floor(z), f("fill ~-3 ~-3 ~-3 ~3 ~-1 ~3 minecraft:%s replace %s", blk, tag)));
+					}
+				}
+			}
+		}
+	}
+
+	/** It collapses: the shaft bored to bedrock, lined, and what it was still holding thrown out over the land. */
+	private void dfHoleCollapse(Rng r, Downfall.Geo g, int floorY, int bowlD, int part) {
+		int by = hit.getY();
+		float tc = Downfall.DF_OPEN + Downfall.DF_LIFE;
+		int yHi = by - bowlD;
+		int i = 0;
+		int steps = Math.max((yHi - floorY) / 4 + 1, 1);
+		while (yHi >= floorY) {
+			if (i * 3 / steps == part) {
+				int rr = Math.max(round(laser.shaftR - i * 0.2), laser.shaftMin);
+				float ts = tc + 0.1f + i * 0.06f;
+				dig(r, rr, Math.max(yHi - 3, floorY), yHi, ts, laser.shaftRough, 1);
+				mottle(r, rr, Math.max(yHi - 3, floorY), yHi, ts, 3);
+			}
+			yHi -= 4;
+			i++;
+		}
+		if (part < 2) {
+			return;
+		}
+		for (int k = 0; k < laser.bottom.length; k++) {
+			int[] b = laser.bottom[k];
+			for (String c : discCmds(r, b[0], floorY + b[1], floorY + b[2], laser.bottomBlock[k], 0.0, null)) {
+				terrain(tc + 0.2f + i * 0.06f + 0.1f * k, c);
+			}
+		}
+		String[] flung = {"blackstone", "polished_deepslate", "obsidian", "crying_obsidian", "cobbled_deepslate"};
+		double hy = by + Downfall.DF_HOLE_H;
+		for (int n = 0; n < 50; n++) {
+			double a = r.uniform(0.0, 2.0 * Math.PI);
+			double rr = r.uniform(8.0, 20.0);
+			double x = g.ps[0] + Math.cos(a) * rr, z = g.ps[1] + Math.sin(a) * rr;
+			double sp = r.uniform(1.2, 2.4);
+			double vx = Math.cos(a) * sp, vz = Math.sin(a) * sp;
+			double vy = r.uniform(0.3, 1.0);
+			String blk = pickOf(r, flung);
+			terrain(tc + 0.05f, f("summon minecraft:falling_block %.2f %.2f %.2f {BlockState:{Name:\"minecraft:%s\"},Time:1,DropItem:0b,Motion:[%.3fd,%.3fd,%.3fd]}", x, hy, z, blk, vx, vy, vz));
+		}
+	}
+
+	/** The black hole: its crater and torn blocks, the spiral arms, the charring and the collapse (strike.rs df_hole), in stages. */
+	private void dfHole(Rng r, Downfall.Geo g, int floorY, int stage) {
+		float t = Downfall.DF_OPEN;
+		cx = (int) Math.floor(g.ps[0]);
+		cz = (int) Math.floor(g.ps[1]);
+		if (stage == 0) {
+			dfHoleTear(r, g);
+		}
+		if (stage == 1) {
+			dfHoleArms(r, cx, cz);
+		}
+		if (stage == 2) {
+			dfCrater(r, Double.POSITIVE_INFINITY, t + 8.3f, 2.4f);
+		}
+		if (stage == 6) {
+			dfRubble(r, g, t + 10.7f);
+		}
+		if (stage == 7 || stage == 8) {
+			dfScar(r, g, t + 10.9f, stage - 7);
+		}
+		if (stage >= 3 && stage < 6) {
+			dfHoleCollapse(r, g, floorY, Downfall.DF_CRATER_D, stage - 3);
+		}
+	}
+
+	/** Everything Downfall does to the land, planned as the original does: each stage worked out just before it starts. */
+	private void dfTerrain(Rng p, Downfall.Geo g, int floorY, int sky) {
+		for (int[] fl : Downfall.forceload(g, me)) {
+			command(0.0f, "forceload add " + fl[0] + " " + fl[1] + " " + fl[2] + " " + fl[3]);
+			command(laser.length - 0.2f, "forceload remove " + fl[0] + " " + fl[1] + " " + fl[2] + " " + fl[3]);
+		}
+		// the chunks: each a crater where it lands, the chunk lying in it, burning
+		for (int i = 0; i < Downfall.DF_CHUNKS; i++) {
+			double[] land = g.chunkLand(i);
+			if (land != null) {
+				int x = (int) Math.floor(land[0]), z = (int) Math.floor(land[1]);
+				float tl = (float) land[2];
+				Rng st = stage(p);
+				at(tl - 0.4f, () -> {
+					meteorCrater(st, x, z, 1, tl);
+					dfPile(st, x, z, tl + 0.25f, 1);
+				});
+			}
+		}
+		// the crash: the stern's crater, the land round where it comes to rest levelled, and the gouge it ploughs
+		Rng s1 = stage(p);
+		at(Downfall.DF_FALL1 - 0.3f, () -> dfImpact(s1, g, sky));
+		Rng s2 = stage(p);
+		at(Downfall.DF_FALL1 + 0.6f, () -> dfLevel(s2, g, sky));
+		double skid = Math.hypot(g.ps[0] - g.c0[0], g.ps[1] - g.c0[1]);
+		if (skid > 2.0) {
+			double dx = (g.ps[0] - g.c0[0]) / skid, dz = (g.ps[1] - g.c0[1]) / skid;
+			for (double d0 = 0.0; d0 < skid; ) {
+				double d1 = Math.min(d0 + 15.0, skid), a0 = d0;
+				float t0 = Downfall.skidT(d0 / skid);
+				Rng st = stage(p);
+				at(t0 - 0.3f, () -> dfCut(st, g.c0[0], g.c0[1], dx, dz, a0, d1, null,
+					d -> new double[] {Downfall.DF_SKID_W, Downfall.skidDepth(d / skid), Downfall.skidT(d / skid)}));
+				d0 = d1;
+			}
+		}
+		// it buries itself: the ground it displaced heaped up along its sides, spilling back against it, and the ground it sank into carved out from under it
+		double ba = -80.0;
+		for (int i = 0; ba < Downfall.DF_BERM_END; i++) {
+			double bb = Math.min(ba + Downfall.DF_BERM_STRETCH, Downfall.DF_BERM_END), a0 = ba;
+			Rng st = stage(p);
+			at(Downfall.DF_FALL1 - 0.4f + i * 0.1f, () -> dfBerms(st, g, a0, bb));
+			ba = bb;
+		}
+		Rng s3 = stage(p);
+		at(Downfall.DF_FALL1 + Downfall.DF_SLIDE, () -> dfSpills(s3, g, 70));
+		Rng s4 = stage(p);
+		at(Downfall.DF_FALL1 + Downfall.DF_SLIDE + 0.1f, () -> dfSpills(s4, g, 70));
+		for (double x0 = -80.0; x0 < Downfall.DF_REAL_A; ) {
+			double x1 = Math.min(x0 + 16.0, Downfall.DF_REAL_A), xa = x0;
+			float ts = Math.max(g.sunkBy(xa + Downfall.DF_XP, 0.55), g.sunkBy(x1 + Downfall.DF_XP, 0.55));
+			Rng st = stage(p);
+			at(Downfall.DF_FALL1 - 0.35f, () -> dfCut(st, g.ps[0], g.ps[1], g.hf[0], g.hf[1], xa, x1, ts, a -> {
+				double[] sl = Downfall.slot(a);
+				return new double[] {sl[0], sl[1], Downfall.DF_FALL1};
+			}));
+			x0 = x1;
+		}
+		for (double a0 = -80.0; a0 < 1040.0; ) {
+			double a1 = a0 + Downfall.DF_CRUSH_STRETCH, aa = a0;
+			Rng st = stage(p);
+			at(Downfall.DF_FALL1 - 0.3f + (float) (a0 + 80.0) / 1000.0f, () -> dfSwallowed(st, g, aa, a1));
+			a0 = a1;
+		}
+		// the pieces it shed as it fell, where they came down near the crash
+		for (int i = 0; i < Downfall.DF_SHED; i++) {
+			double[] sl = g.shedLand(i);
+			if (sl[3] == 1 && Math.hypot(sl[0] - me.x, sl[1] - me.z) > 80.0 && Math.hypot(sl[0] - g.ps[0], sl[1] - g.ps[1]) < 700.0) {
+				int x = (int) Math.floor(sl[0]), z = (int) Math.floor(sl[1]);
+				float tl = (float) sl[2];
+				Rng st = stage(p);
+				at(tl - 0.4f, () -> {
+					meteorCrater(st, x, z, 0, tl);
+					dfPile(st, x, z, tl + 0.2f, 1);
+				});
+			}
+		}
+		Rng w = stage(p);
+		at(Downfall.DF_FALL1 + Downfall.DF_SLIDE + 0.2f, () -> dfWreck(w, g));
+		// the black hole: its crater and the land dragged into spiral arms round it, the blocks it tears up, the shaft its collapse bores to bedrock
+		int[] stages = {0, 1, 2, 6, 7, 8};
+		float[] times = {Downfall.DF_OPEN - 0.3f, Downfall.DF_OPEN + 0.2f, Downfall.DF_OPEN + 5.0f, Downfall.DF_OPEN + 5.05f, Downfall.DF_OPEN + 5.1f, Downfall.DF_OPEN + 5.15f};
+		for (int k = 0; k < stages.length; k++) {
+			int sg = stages[k];
+			Rng st = stage(p);
+			at(times[k], () -> dfHole(st, g, floorY, sg));
+		}
+		for (int k = 0; k < 3; k++) {
+			int sg = 3 + k;
+			Rng st = stage(p);
+			at(Downfall.DF_OPEN + Downfall.DF_LIFE - 0.3f + 0.05f * k, () -> dfHole(st, g, floorY, sg));
+		}
 	}
 
 	/** The crater where the beam first comes down: the land above it vaporised, the ground charred, a bowl, and a shaft to bedrock. */
@@ -1196,18 +1860,34 @@ public final class Strike {
 
 	/** Runs a command exactly as the original sends it, with the server's authority. */
 	private void command(float t, String text) {
-		at(t, () -> {
-			CommandSourceStack source = level.getServer().createCommandSourceStack().withLevel(level).withSuppressedOutput();
-			try {
-				level.getServer().getCommands().getDispatcher().execute(text, source);
-			} catch (CommandSyntaxException e) {
-				// nothing to kill, or ground that is not loaded, is as the original has it; anything else is a mistake
-				String why = String.valueOf(e.getMessage());
-				if (!why.contains("No entity") && !why.contains("not loaded") && !why.contains("too far away")) {
-					OrbitalLaser.LOGGER.warn("a strike command did not run: {} ({})", text, why);
-				}
+		at(t, () -> runCommand(text));
+	}
+
+	private void runCommand(String text) {
+		CommandSourceStack source = level.getServer().createCommandSourceStack().withLevel(level).withSuppressedOutput();
+		try {
+			level.getServer().getCommands().getDispatcher().execute(text, source);
+		} catch (CommandSyntaxException e) {
+			// nothing to kill, or ground that is not loaded, is as the original has it; anything else is a mistake
+			String why = String.valueOf(e.getMessage());
+			if (!why.contains("No entity") && !why.contains("not loaded") && !why.contains("too far away")) {
+				OrbitalLaser.LOGGER.warn("a strike command did not run: {} ({})", text, why);
 			}
-		});
+		}
+	}
+
+	/** A world-changing command, queued to run within a tick's budget (the original's Act::Cmd). */
+	private void terrain(float t, String text) {
+		at(t, () -> cmds.add(text));
+	}
+
+	/** The same on the spare budget: only when nothing else is waiting (the original's Act::Spare). */
+	private void spareTerrain(float t, String text) {
+		at(t, () -> spareCmds.add(text));
+	}
+
+	private static String surf(int x, int z, String text) {
+		return "execute positioned " + x + " 0 " + z + " positioned over motion_blocking_no_leaves run " + text;
 	}
 
 	/** The original's surf(): run a command with ~ ~ ~ on the ground at column (x, z). */
