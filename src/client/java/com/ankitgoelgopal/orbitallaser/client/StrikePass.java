@@ -55,9 +55,10 @@ public final class StrikePass {
 	/** The first five lasers share strike.wgsl's pass; the Downfall has its own (downfall.wgsl). */
 	private static final RenderPipeline PIPELINE = pipeline("strike");
 	private static final RenderPipeline DOWNFALL = pipeline("downfall");
+	private static final RenderPipeline PLANETKILLER = pipeline("planetkiller");
 
 	private static RenderPipeline pipelineFor(Laser laser) {
-		return laser == Laser.DOWNFALL ? DOWNFALL : PIPELINE;
+		return laser == Laser.DOWNFALL ? DOWNFALL : laser == Laser.PLANETKILLER ? PLANETKILLER : PIPELINE;
 	}
 
 	/** False once the pass has failed, so the simple shapes in StrikeRenderer take over. */

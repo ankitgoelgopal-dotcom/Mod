@@ -68,5 +68,20 @@
  "subtitles.orbital-laser.downfall.rupture": "Downfall: rupture",
  "subtitles.orbital-laser.downfall.vortex": "Downfall: vortex",
  "subtitles.orbital-laser.downfall.evaporate": "Downfall: evaporate",
- "subtitles.orbital-laser.downfall.after": "Downfall: after"
+ "subtitles.orbital-laser.downfall.after": "Downfall: after",
+ "subtitles.orbital-laser.planetkiller.rise1": "Planet killer: rise1",
+ "subtitles.orbital-laser.planetkiller.rise2": "Planet killer: rise2",
+ "subtitles.orbital-laser.planetkiller.rise3": "Planet killer: rise3",
+ "subtitles.orbital-laser.planetkiller.bolt1": "Planet killer: bolt1",
+ "subtitles.orbital-laser.planetkiller.bolt2": "Planet killer: bolt2",
+ "subtitles.orbital-laser.planetkiller.bolt3": "Planet killer: bolt3",
+ "subtitles.orbital-laser.planetkiller.arcs": "Planet killer: arcs",
+ "subtitles.orbital-laser.planetkiller.charge": "Planet killer: charge",
+ "subtitles.orbital-laser.planetkiller.merge": "Planet killer: merge",
+ "subtitles.orbital-laser.planetkiller.fire": "Planet killer: fire",
+ "subtitles.orbital-laser.planetkiller.beam1": "Planet killer: beam1",
+ "subtitles.orbital-laser.planetkiller.beam2": "Planet killer: beam2",
+ "subtitles.orbital-laser.planetkiller.rumble": "Planet killer: rumble",
+ "subtitles.orbital-laser.planetkiller.cutoff": "Planet killer: cutoff",
+ "subtitles.orbital-laser.planetkiller.after": "Planet killer: after"
 }

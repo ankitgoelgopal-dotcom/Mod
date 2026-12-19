@@ -44,7 +44,14 @@ public enum Laser {
 		lining("blackstone", 0.3, "basalt", 0.2, "obsidian", 0.15, "tuff", 0.2, "magma_block", 0.05, "cobbled_deepslate", 0.1),
 		"crying_obsidian", 0.1, "obsidian",
 		new int[][] {{4, 0, 0}, {2, 1, 2}}, new String[] {"crying_obsidian", "obsidian"},
-		new Part("portal", 3, 3, 120), new Part("reverse_portal", 2, 0.2, 40), "blackstone");
+		new Part("portal", 3, 3, 120), new Part("reverse_portal", 2, 0.2, 40), "blackstone"),
+	PLANETKILLER("planetkiller", 6, 30.5f,
+		rows(r(280, "coarse_dirt", 0.08, "grass_block"), r(250, "smooth_basalt", 0.08, "sand"), r(220, "blackstone", 0.1, "dirt"), r(200, "blackstone", 0.1, "coarse_dirt")),
+		240, 80, 0.06, 40, 36, 0.04,
+		lining("obsidian", 0.3, "blackstone", 0.2, "tinted_glass", 0.15, "magma_block", 0.15, "blue_stained_glass", 0.1, "smooth_basalt", 0.1),
+		"magma_block", 0.2, "obsidian",
+		new int[][] {{10, 0, 0}, {9, 1, 5}}, new String[] {"magma_block", "lava"},
+		new Part("soul_fire_flame", 3, 0.2, 60), new Part("lava", 1, 0, 25), "obsidian");
 
 	/** A scorch ring: radius, what it turns into, how rough its edge is, and what it replaces. */
 	record Row(int radius, String block, double rough, String replaces) { }
@@ -60,6 +67,7 @@ public enum Laser {
 			case METEOR -> "METEOR STORM";
 			case MOTHERSHIP -> "MOTHERSHIP";
 			case DOWNFALL -> "DOWNFALL";
+			case PLANETKILLER -> "PLANET KILLER";
 		};
 	}
 
@@ -71,6 +79,7 @@ public enum Laser {
 			case METEOR -> 0xFF7A3A;
 			case MOTHERSHIP -> 0x3FE05A;
 			case DOWNFALL -> 0xE8424F;
+			case PLANETKILLER -> 0x4D7CFF;
 		};
 	}
 
@@ -81,13 +90,14 @@ public enum Laser {
 			case BLACKHOLE -> "A singularity tears open, bores to bedrock and drags the land into spiral arms.";
 			case METEOR -> "A storm of meteors, then one the size of a hill: a crater 125 blocks across.";
 			case MOTHERSHIP -> "A kilometre-long ship drops in over the target and cuts a molten trench with its beam.";
+			case PLANETKILLER -> "Seven towers strike a ring in the sky with lightning. Its beam leaves a crater 480 across.";
 			case DOWNFALL -> "A meteor brings the mothership down into the land, and a black hole swallows the wreck.";
 		};
 	}
 
 	/** How far the designator reaches for this laser (lasers.rs range): the mothership aims across the distant terrain. */
 	public double range() {
-		return this == MOTHERSHIP || this == DOWNFALL ? 1000.0 : 200.0;
+		return this == MOTHERSHIP || this == DOWNFALL || this == PLANETKILLER ? 1000.0 : 200.0;
 	}
 
 	/** The wheel's classes, in the order the arrows turn through them (catalog.rs CLASSES). */
@@ -96,7 +106,7 @@ public enum Laser {
 	/** The class the wheel puts this laser in (catalog.rs entry). */
 	public int wheelClass() {
 		return switch (this) {
-			case PLASMA, GODLY, BLACKHOLE -> 0;
+			case PLASMA, GODLY, BLACKHOLE, PLANETKILLER -> 0;
 			case METEOR, MOTHERSHIP, DOWNFALL -> 1;
 		};
 	}
@@ -110,6 +120,7 @@ public enum Laser {
 			case METEOR -> "124 wide, to bedrock";
 			case MOTHERSHIP -> "44 wide, a trench 100 long";
 			case DOWNFALL -> "a wreck 1,120 long";
+			case PLANETKILLER -> "480 wide, 80 deep";
 		};
 	}
 

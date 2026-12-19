@@ -310,6 +310,10 @@ public final class Strike {
 			planDownfall();
 			return;
 		}
+		if (laser == Laser.PLANETKILLER) {
+			planPlanetKiller();
+			return;
+		}
 		int bx = hit.getX(), by = hit.getY(), bz = hit.getZ();
 		float t = FIRE;
 		Rng main = new Rng((bx * 73_856_093L) ^ (bz * 19_349_663L) ^ by);
@@ -397,7 +401,7 @@ public final class Strike {
 				at(t + 1.0f, this::bless);
 			}
 			case BLACKHOLE -> blackholeAftermath(after, bx, by, bz);
-			case METEOR, MOTHERSHIP, DOWNFALL -> { }
+			case METEOR, MOTHERSHIP, DOWNFALL, PLANETKILLER -> { }
 		}
 		impactParticles();
 		if (laser == Laser.BLACKHOLE) {
@@ -972,6 +976,73 @@ public final class Strike {
 			Rng stage = stage(p);
 			at(msWhen(a / TRENCH_L) - 0.3f, () -> trench(stage, a, d1, ax, az, sky));
 			d0 = d1;
+		}
+	}
+
+	// ---- the planet killer (strike.rs: planetkiller_plan) ----
+
+	private void planPlanetKiller() {
+		int bx = hit.getX(), by = hit.getY(), bz = hit.getZ();
+		double tx = round(point.x * 100) / 100.0, ty = round(point.y * 100) / 100.0, tz = round(point.z * 100) / 100.0;
+		Rng p = new Rng((bx * 73_856_093L) ^ (bz * 19_349_663L) ^ by);
+		float wing = (float) Math.atan2(me.z - point.z, me.x - point.x);
+		String at = num(tx) + " %s " + num(tz);
+		// each tower heard from where it stands, from its direction at the volume floor: its rise, and its bolt
+		int[] takes = {1, 2, 3};
+		for (int i = 0; i < PlanetKiller.PK_N; i++) {
+			double[] e = PlanetKiller.emitter(i, seed, point, wing);
+			double x = e[0], z = e[1];
+			float t = (float) e[2];
+			float lag = (float) Math.min(soundDelay(x, ty, z), 0.35);
+			float r0 = t - PlanetKiller.PK_RAISE;
+			if (i % 3 == 0) {
+				int k = p.integer(0, 2);
+				int tmp = takes[0];
+				takes[0] = takes[k];
+				takes[k] = tmp;
+			}
+			int take = takes[i % 3];
+			double pitch = p.uniform(0.92, 1.07);
+			command(r0 - PlanetKiller.PK_BULGE + lag, f("playsound orbital-laser:planetkiller.rise%d block @a %.1f %s %.1f 4 %.2f 0.95", take, x, num(ty), z, pitch));
+			double bxx = tx + (x - tx) * 0.3, byy = ty + PlanetKiller.PK_H + (PlanetKiller.PK_TOWER_H - PlanetKiller.PK_H) * 0.3, bzz = tz + (z - tz) * 0.3;
+			float blag = (float) Math.min(soundDelay(bxx, byy, bzz), 0.3);
+			int btake = 1 + i % 3;
+			double pitch2 = p.uniform(0.9, 1.1);
+			command(t + blag, f("playsound orbital-laser:planetkiller.bolt%d block @a %.1f %.1f %.1f 4 %.2f 1", btake, bxx, byy, bzz, pitch2));
+		}
+		// particles in the world: the ground stirring as the nexus charges, the burst, the foot of the beam, the nexus bursting in the crater
+		for (int i = 0; i < 10; i++) {
+			float tk = PlanetKiller.PK_MERGE - 2.6f + i * 0.3f;
+			double s = 24.0 - 1.5 * i;
+			command(tk, f("particle minecraft:white_ash " + at + " %.1f 1 %.1f 0 160 force", num(ty + 1.0), s, s));
+			command(tk, f("particle minecraft:soul_fire_flame " + at + " %.1f 0.3 %.1f 0.02 40 force", num(ty + 0.5), s, s));
+		}
+		float burst = PlanetKiller.PK_BURST;
+		command(burst, f("particle minecraft:explosion_emitter " + at + " 30 6 30 0 30 force", num(ty + 2.0)));
+		command(burst + 0.05f, f("particle minecraft:flash{color:-1} " + at + " 0 0 0 0 1 force", num(ty + 6.0)));
+		command(burst + 0.05f, f("particle minecraft:block{block_state:\"minecraft:obsidian\"} " + at + " 30 4 30 3.0 300 force", num(ty + 1.0)));
+		command(burst + 0.1f, f("particle minecraft:block{block_state:\"minecraft:stone\"} " + at + " 60 4 60 2.4 300 force", num(ty + 1.0)));
+		float tk = burst + 0.2f;
+		int k = 0;
+		while (tk < PlanetKiller.PK_CUT) {
+			command(tk, f("particle minecraft:soul_fire_flame " + at + " 10 3 10 0.25 80 force", num(ty + 1.0)));
+			command(tk, f("particle minecraft:lava " + at + " 20 3 20 0 30 force", num(ty - 10.0)));
+			if (k % 2 == 0) {
+				command(tk, f("particle minecraft:explosion " + at + " 20 4 20 0 6 force", num(ty - 5.0)));
+				command(tk, f("particle minecraft:large_smoke " + at + " 30 6 30 0.1 60 force", num(ty + 4.0)));
+			}
+			tk += 0.35f;
+			k++;
+		}
+		command(PlanetKiller.PK_POP, f("particle minecraft:explosion_emitter " + at + " 20 10 20 0 20 force", num(ty - 20.0)));
+		command(PlanetKiller.PK_POP + 0.05f, f("particle minecraft:flash{color:-1} " + at + " 0 0 0 0 1 force", num(ty)));
+		for (int i = 0; i < 24; i++) {
+			float tj = PlanetKiller.PK_POP + i * 0.45f;
+			command(tj, f("particle minecraft:ash " + at + " 220 30 220 0 180 force", num(ty + 40.0)));
+			command(tj, f("particle minecraft:campfire_signal_smoke " + at + " 30 4 30 0.05 14 force", num(ty - 60.0)));
+		}
+		for (float d : new float[] {0.1f, 0.8f, 2.0f, 4.0f, 7.0f, PlanetKiller.PK_POP - burst + 0.2f}) {
+			command(burst + d, "execute positioned " + num(tx) + " " + num(ty) + " " + num(tz) + " run kill @e[type=!minecraft:player,type=!minecraft:falling_block,distance=..280]");
 		}
 	}
 

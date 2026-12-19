@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.ankitgoelgopal.orbitallaser.Downfall;
 import com.ankitgoelgopal.orbitallaser.Laser;
+import com.ankitgoelgopal.orbitallaser.PlanetKiller;
 import com.ankitgoelgopal.orbitallaser.OrbitalLaser;
 import com.ankitgoelgopal.orbitallaser.Strike;
 import com.ankitgoelgopal.orbitallaser.StrikePayload;
@@ -74,6 +75,10 @@ public final class ClientStrike {
 		}
 		if (laser == Laser.DOWNFALL) {
 			receiveDownfall();
+			return;
+		}
+		if (laser == Laser.PLANETKILLER) {
+			receivePlanetKiller();
 			return;
 		}
 		boolean plasma = laser == Laser.PLASMA, blackhole = laser == Laser.BLACKHOLE;
@@ -262,6 +267,71 @@ public final class ClientStrike {
 		own(te, "downfall.evaporate", 10, 1);
 		JOLTS.add(new Jolt(te, 0.65f * fh, 4.0f));
 		own(te + 3.5f, "downfall.after", 8, 1);
+		CUES.sort(Comparator.comparingDouble(Cue::t));
+		for (Cue c : CUES) {
+			if (mc.getSoundManager().getSoundEvent(c.sound()) == null) {
+				OrbitalLaser.LOGGER.warn("no sound registered for {}", c.sound());
+			}
+		}
+		OrbitalLaser.LOGGER.info("{} sound cues for {}", CUES.size(), laser);
+	}
+
+	/** planetkiller_plan's sounds and shakes: the ground groaning, seven towers breaking the surface and bolting a ring in the sky, the beam, the burst, the nexus dropping into the crater. */
+	private static void receivePlanetKiller() {
+		Minecraft mc = Minecraft.getInstance();
+		Vec3 me = mc.player == null ? target : mc.player.position();
+		float wing = (float) Math.atan2(me.z - target.z, me.x - target.x);
+		double tx = Math.round(target.x * 100) / 100.0, ty = Math.round(target.y * 100) / 100.0, tz = Math.round(target.z * 100) / 100.0;
+		float lt = (float) (me.distanceTo(target) / 343.0);
+		float fo = Math.max(falloff(me.distanceTo(target)), 0.45f);
+		float heard = PlanetKiller.PK_BURST + lt;
+		float nexus = (float) (me.distanceTo(new Vec3(tx, ty + PlanetKiller.PK_H, tz)) / 343.0);
+		own(0.0f, "planetkiller.charge", 10, 1);
+		float[] pre = {0.04f, 0.06f, 0.08f};
+		for (int k = 0; k < 3; k++) {
+			JOLTS.add(new Jolt(0.1f + k * 0.25f, pre[k], 0.7f));
+		}
+		for (int i = 0; i < PlanetKiller.PK_N; i++) {
+			double[] e = PlanetKiller.emitter(i, seed, target, wing);
+			double x = e[0], z = e[1];
+			float t = (float) e[2];
+			float lag = (float) Math.min(Math.sqrt((x - me.x) * (x - me.x) + (ty - me.y) * (ty - me.y) + (z - me.z) * (z - me.z)) / 343.0, 0.35);
+			double d = Math.hypot(x - me.x, z - me.z);
+			float w = (float) (1.0 / (1.0 + d / 600.0));
+			float r0 = t - PlanetKiller.PK_RAISE;
+			JOLTS.add(new Jolt(r0 - PlanetKiller.PK_BULGE + lag, 0.07f * w + 0.02f, PlanetKiller.PK_BULGE + 0.3f));
+			JOLTS.add(new Jolt(r0 + lag, 0.3f * w + 0.06f, 0.45f));
+			for (float c : PlanetKiller.PK_CATCH) {
+				JOLTS.add(new Jolt(r0 + c + lag, 0.22f * w + 0.04f, 0.35f));
+			}
+			JOLTS.add(new Jolt(r0 + 0.9f + lag, 0.1f * w + 0.03f, 0.3f));
+			JOLTS.add(new Jolt(r0 + PlanetKiller.PK_STRUGGLE + lag, 0.65f * w + 0.12f, 1.6f));
+			JOLTS.add(new Jolt(r0 + PlanetKiller.PK_STRUGGLE + PlanetKiller.PK_THRUST + lag, 0.22f * w + 0.05f, 0.5f));
+			double bxx = tx + (x - tx) * 0.3, byy = ty + PlanetKiller.PK_H + (PlanetKiller.PK_TOWER_H - PlanetKiller.PK_H) * 0.3, bzz = tz + (z - tz) * 0.3;
+			float blag = (float) Math.min(Math.sqrt((bxx - me.x) * (bxx - me.x) + (byy - me.y) * (byy - me.y) + (bzz - me.z) * (bzz - me.z)) / 343.0, 0.3);
+			JOLTS.add(new Jolt(t + PlanetKiller.PK_SHOOT + blag, 0.2f, 0.4f));
+		}
+		own(PlanetKiller.PK_IGN0 + PlanetKiller.PK_SHOOT, "planetkiller.arcs", 10, 1);
+		float[] arcs = {0.12f, 0.18f, 0.3f};
+		for (int k = 0; k < 3; k++) {
+			JOLTS.add(new Jolt(PlanetKiller.PK_MERGE - 1.2f + k * 0.4f, arcs[k], 1.0f));
+		}
+		own(PlanetKiller.PK_MERGE, "planetkiller.merge", 10, 1);
+		JOLTS.add(new Jolt(PlanetKiller.PK_MERGE + nexus, 0.55f, 2.0f));
+		own(PlanetKiller.PK_DROP + lt, "planetkiller.fire", 10, 1);
+		JOLTS.add(new Jolt(PlanetKiller.PK_DROP + lt, 0.4f * fo, 0.5f));
+		JOLTS.add(new Jolt(PlanetKiller.PK_HIT + lt, 0.2f * fo, 0.5f));
+		JOLTS.add(new Jolt(heard, fo, 5.0f));
+		own(heard + 0.7f, "planetkiller.beam1", 10, 1);
+		own(heard + 5.4f, "planetkiller.beam2", 10, 1);
+		own(heard + 1.5f, "planetkiller.rumble", 9, 1);
+		own(heard + 6.0f, "planetkiller.rumble", 8, 0.9f);
+		for (float tk = PlanetKiller.PK_BURST + 1.2f; tk < PlanetKiller.PK_CUT; tk += 1.0f) {
+			JOLTS.add(new Jolt(tk + lt, 0.24f * fo, 1.3f));
+		}
+		own(PlanetKiller.PK_CUT + lt, "planetkiller.cutoff", 10, 1);
+		JOLTS.add(new Jolt(PlanetKiller.PK_POP + lt, 0.7f * fo, 3.0f));
+		own(PlanetKiller.PK_POP + 1.0f, "planetkiller.after", 9, 1);
 		CUES.sort(Comparator.comparingDouble(Cue::t));
 		for (Cue c : CUES) {
 			if (mc.getSoundManager().getSoundEvent(c.sound()) == null) {
