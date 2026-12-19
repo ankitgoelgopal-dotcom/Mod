@@ -1,0 +1,83 @@
+BUILD 0
+CLIENT 0
+	- fabric-sound-api-v1 2.0.9+3434d6d95d
+	- orbital-laser 1.0.0
+com.mojang.authlib.exceptions.InvalidCredentialsException: Status: 401
+	at knot//com.mojang.authlib.exceptions.MinecraftClientHttpException.toAuthenticationException(MinecraftClientHttpException.java:70)
+Caused by: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=ErrorResponse[path=/player/attributes, error=null, errorMessage=null, details=null]]
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.buildHttpException(MinecraftClient.java:170)
+com.mojang.renderpearl.api.device.BackendCreationException: Failed to create window for OpenGL context: Couldn't find matching GLX visual
+com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC'
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/Mod/Mod/build/classes/java/client:/home/runner/work/Mod/Mod/build/resources/client:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f983
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/Mod/Mod/build/classes/java/client:/home/runner/work/Mod/Mod/build/resources/client:/home/runner/.gradle/caches/modules-2/files-2.1/net.fab
+[16:42:27] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, vanilla, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-api-v2, fabric-client-gamet
+[16:42:30] [Render thread/INFO] (Minecraft) OpenAL initialized on device No Output
+[16:42:30] [Render thread/INFO] (Minecraft) Sound engine started
+com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC'
+[16:42:40] [Render thread/INFO] (orbital-laser) 23 sound cues for PLASMA
+[16:42:40] [Render thread/INFO] (orbital-laser) sky: sun angle 5.6793275 degrees, sky colour ( 4.706E-1  6.549E-1  1.000E+0)
+[16:43:40] [Render thread/INFO] (orbital-laser) 21 sound cues for GODLY
+[16:44:28] [Render thread/INFO] (orbital-laser) 27 sound cues for BLACKHOLE
+[16:45:57] [Render thread/INFO] (orbital-laser) 10 sound cues for METEOR
+[16:49:42] [Render thread/INFO] (orbital-laser) 12 sound cues for MOTHERSHIP
+[16:50:20] [Render thread/INFO] (orbital-laser) 13 sound cues for DOWNFALL
+[16:51:14] [Server thread/WARN] (orbital-laser) a strike command did not run: particle minecraft:explosion_emitter 200.5 519.0 20.5 6 4 6 0 3 force (The particle was not visible for anybody)
+[16:51:14] [Server thread/WARN] (orbital-laser) a strike command did not run: particle minecraft:explosion_emitter 300.5 519.0 250.5 6 4 6 0 3 force (The particle was not visible for anybody)
+[16:51:15] [Server thread/WARN] (orbital-laser) a strike command did not run: particle minecraft:explosion_emitter 360.5 519.0 -49.5 6 4 6 0 3 force (The particle was not visible for anybody)
+[16:51:15] [Server thread/WARN] (orbital-laser) a strike command did not run: particle minecraft:explosion_emitter 440.5 519.0 100.5 6 4 6 0 3 force (The particle was not visible for anybody)
+[16:51:15] [Server thread/WARN] (orbital-laser) a strike command did not run: particle minecraft:explosion_emitter 520.5 519.0 290.5 6 4 6 0 3 force (The particle was not visible for anybody)
+[16:51:16] [Server thread/WARN] (orbital-laser) a strike command did not run: particle minecraft:explosion_emitter 545.5 519.0 80.5 6 4 6 0 3 force (The particle was not visible for anybody)
+[16:51:39] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 343 0 586 positioned over motion_blocking_no_leaves run particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 force (The particle was not visible for anybody)
+[16:51:39] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 343 0 586 positioned over motion_blocking_no_leaves run particle minecraft:campfire_signal_smoke ~ ~1 ~ 3 1 3 0.03 30 force (The particle was not visible for anybo
+[16:51:43] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 260 0 606 positioned over motion_blocking_no_leaves run particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 force (The particle was not visible for anybody)
+[16:51:43] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 260 0 606 positioned over motion_blocking_no_leaves run particle minecraft:campfire_signal_smoke ~ ~1 ~ 3 1 3 0.03 30 force (The particle was not visible for anybo
+[16:51:43] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 180 0 683 positioned over motion_blocking_no_leaves run particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 force (The particle was not visible for anybody)
+[16:51:43] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 180 0 683 positioned over motion_blocking_no_leaves run particle minecraft:campfire_signal_smoke ~ ~1 ~ 3 1 3 0.03 30 force (The particle was not visible for anybo
+[16:51:44] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 420 0 627 positioned over motion_blocking_no_leaves run particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 force (The particle was not visible for anybody)
+[16:51:44] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 420 0 627 positioned over motion_blocking_no_leaves run particle minecraft:campfire_signal_smoke ~ ~1 ~ 3 1 3 0.03 30 force (The particle was not visible for anybo
+[16:51:45] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 500 0 672 positioned over motion_blocking_no_leaves run particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 force (The particle was not visible for anybody)
+[16:51:45] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 500 0 672 positioned over motion_blocking_no_leaves run particle minecraft:campfire_signal_smoke ~ ~1 ~ 3 1 3 0.03 30 force (The particle was not visible for anybo
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 80 0 596 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 80 0 596 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -31 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 80 0 589 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 80 0 589 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -31 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 581 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 581 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -31 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 574 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 574 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -31 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 82 0 566 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 82 0 566 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -31 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 80 0 557 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 80 0 557 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -31 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 79 0 552 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 79 0 552 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -31 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 543 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 543 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -31 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 532 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 532 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -31 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 525 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 525 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -31 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 517 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 517 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -32 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 509 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 509 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -34 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 501 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 81 0 501 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -36 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 495 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 495 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -38 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 485 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 485 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -40 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 79 0 479 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 79 0 479 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -42 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 80 0 470 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 80 0 470 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -44 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 464 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 78 0 464 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -46 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 79 0 453 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 79 0 453 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -48 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 79 0 447 positioned over motion_blocking_no_leaves run fill ~-4 ~16 ~-4 ~3 ~1 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 79 0 447 positioned over motion_blocking_no_leaves run fill ~-4 ~ ~-4 ~3 -51 ~3 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 82 0 437 positioned over motion_blocking_no_leaves run fill ~-5 ~16 ~-5 ~4 ~1 ~4 minecraft:air (No blocks were filled)
+[16:51:56] [Server thread/WARN] (orbital-laser) a strike command did not run: execute positioned 82 0 437 positioned over motion_blocking_no_leaves run fill ~-5 ~ ~-5 ~4 -54 ~4 minecraft:air (No blocks were filled)
+EXIT 0 61081b6f929fdb1da6634947cd4bd5b7cd455bc0
